@@ -83,6 +83,13 @@ pre-release validation run **without** `--partial-load`.
 
 Release **v1.2.1** builds against `kgcs-spec` **1.2.1** (`sync_spec.py --check` green). Last full load validated 2026-11-27 on Neo4j `kgcs-2026-11-27`, from a fresh download (verdict GREEN: 16/16 ETL steps — constraints, the chain, KEV/EPSS/SSVC decision leaves, ATLAS, build metadata — 7,203,640 nodes reconciled, 34/35 post-load checks; the one red, `cwe_consequence_vocabulary`, flags CWE 5.0 values outside the spec 1.2.1 vocabulary; ETL in 72.5 min with the server memory sized as `docs/fresh-load.md` step 2 describes; details in `docs/fresh-load/runs/2026-11-27-kgcs-2026-11-27/README.md`). The same code first reproduced the 2026-11-01 build count for count from that build's inputs (`docs/fresh-load/runs/2026-11-27-kgcs-2026-11-rc/README.md`). Previous full loads: 2026-11-01 on `kgcs-2026-11`, 2026-09-28 on `kgcs-v12`; expected deltas in `docs/spec-v1.2-deltas.md`. CI (`Test` workflow): `sync_spec.py` + `--check` + `pytest tests/` (156 passed, 2026-11-27). Pre-seed design notes live in `docs/historical/`.
 
+### Open decisions (2026-12-21)
+
+From [`docs/analysis/pipeline-references-2026-12-21.md`](docs/analysis/pipeline-references-2026-12-21.md) (GraphKer, cve-search, CveXplore, ssvc.me, Threat-Hunting-with-CAR, osv-scanner):
+
+- **OSV.dev as a source** — if kgcs-spec admits it by ADR (PURL applicability beside CPE, per-ecosystem licensing, dated snapshot), a downloader and a loader land here; if not, it stays an organisation-side seam in kgcs-integrations (osv-scanner) and nothing changes here.
+- **Incremental loading** (NVD API 2.0 `lastMod*` windows, as in CveXplore) — not planned: one new database per build keeps builds reproducible; it would only matter if the kgcs-explorer "Update control plane" is pursued.
+
 ## License
 
 [Apache 2.0](LICENSE) for the code. The data is not ours: the downloaded datasets, and any graph or dump built from them, remain subject to their owners' own terms of use: NIST (NVD: CVE, CVSS, CPE, CPE-MATCH), MITRE (CWE, CAPEC, ATT&CK, D3FEND, CAR, ENGAGE, SHIELD, ATLAS), CISA (KEV, SSVC decisions) and FIRST (EPSS). Sources, terms and the notices they ask for are in [`DATASET-NOTICE.md`](DATASET-NOTICE.md).
