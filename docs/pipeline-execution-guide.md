@@ -112,10 +112,13 @@ Notes:
 - **Orphan leaves are never created.** KEV, EPSS and SSVC rows whose CVE has no
   `Vulnerability` node are dropped and counted (`dropped_no_vulnerability`;
   2026-11-01: KEV 1 of 1,766, EPSS 0, SSVC 0).
-- **ATT&CK revocations.** `attck`, `d3fend` and `atlas` resolve ATT&CK ids
-  through one shared revoked-by remap (`etl/attck_revocations.py`): revoked ids
-  are remapped to their live successor, deprecated ones dropped, unknown ids
-  counted as unresolved; all three counts are logged.
+- **ATT&CK revocations.** `attck`, `atlas`, `d3fend`, `car`, `shield` and
+  `engage` resolve ATT&CK ids through one shared revoked-by remap
+  (`etl/attck_revocations.py`): revoked ids are remapped to their live
+  successor, deprecated ones dropped, unknown ids counted as unresolved. The
+  counts are logged (`car`, `shield` and `engage` add the last two together as
+  dropped). `d3fend`, `car`, `shield` and `engage` fail, writing nothing, when
+  the ATT&CK bundles or one of their own files cannot be read.
 - **Not steps.** `etl/consequences.py`, `etl/cve_applicability.py`,
   `etl/decision_common.py` and `etl/attck_revocations.py` are shared helpers;
   `etl/base.py` is the loader base class and `etl/neo4j_writer.py` the

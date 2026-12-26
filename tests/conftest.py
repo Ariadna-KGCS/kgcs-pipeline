@@ -10,10 +10,12 @@ class FakeWriter:
 
     def __init__(self) -> None:
         self.calls: List[tuple] = []
+        self.rels_created = 0   # what every batch reports as created
 
     def execute_batch(self, cypher: str, params_list: List[Dict], batch_size: int = 1000):
         self.calls.append((cypher, list(params_list)))
-        return {"success": True, "nodes_created": 0, "rels_created": 0, "errors": []}
+        return {"success": True, "nodes_created": 0,
+                "rels_created": self.rels_created, "errors": []}
 
     def rows(self, marker: str) -> List[Dict]:
         """All rows sent with a Cypher statement containing `marker`."""

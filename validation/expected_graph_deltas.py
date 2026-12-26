@@ -39,7 +39,6 @@ from etl.attck_revocations import (  # noqa: E402
     REMAPPED,
     UNRESOLVED,
     RevocationRemapBuilder,
-    apply_remap,
 )
 from etl.bridge_provenance import Citation, resolve_citations  # noqa: E402
 from etl.load_attck import (  # noqa: E402
@@ -61,7 +60,11 @@ from etl.load_cwe import (  # noqa: E402
     _iter_weakness_nodes,
     _ordered_cve_files,
 )
-from etl.load_d3fend import _build_d3fend_id_lookup, _extract_mappings  # noqa: E402
+from etl.load_d3fend import (  # noqa: E402
+    _build_d3fend_id_lookup,
+    _extract_mappings,
+    d3fend_edges,
+)
 
 # kgcs-demo edge counts, 2026-09-26 (kgcs-research working notes: ATT&CK §"Què
 # hi ha carregat avui", CAPEC idem, D3FEND idem, CWE idem; identical to
@@ -327,8 +330,13 @@ def compute(raw: Path, skip_cve: bool, batch_size: int = 1000) -> Dict:
     implements_v11 = {
         (r["source"], r["attackId"]) for r in impl_rows if r["source"] in patterns
     }
-    mit_pairs, mit_counts = apply_remap(d3f_pairs, remap, target_index=0)
-    mitigated_v11 = {(a, d) for a, d in mit_pairs if a in live_attack_nodes and d in def_techs}
+    mit_rows, mit_stats = d3fend_edges(
+        [{"attackId": a, "d3fendId": d} for a, d in d3f_pairs], remap
+    )
+    mitigated_v11 = {
+        (r["attackId"], r["source"]) for r in mit_rows
+        if r["attackId"] in live_attack_nodes and r["source"] in def_techs
+    }
 
     techniques_without_part_of = sorted(live_techniques - {t for t, _ in part_of_v11})
     cross_v11 = sum(
@@ -408,7 +416,12 @@ def compute(raw: Path, skip_cve: bool, batch_size: int = 1000) -> Dict:
                 "remap_detail": remap_detail(impl_refs, 1),
             },
             "MITIGATED_BY": {
-                "refs": mit_counts,
+                "refs": {
+                    "rows": len(set(d3f_pairs)),
+                    "remapped": mit_stats["mitigated_by_remapped"],
+                    "dropped_deprecated": mit_stats["mitigated_by_dropped_deprecated"],
+                    "unresolved": mit_stats["mitigated_by_unresolved"],
+                },
                 "v1.0_pairs_dropped_by_match": len(set(d3f_pairs)) - len(mitigated_v10),
                 "added": len(mitigated_v11 - mitigated_v10),
                 "removed": len(mitigated_v10 - mitigated_v11),

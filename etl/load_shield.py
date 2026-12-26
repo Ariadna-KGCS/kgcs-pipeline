@@ -25,15 +25,24 @@ Expected attack_mapping.json structure (probe checks first key):
     "T1001": [{"shield_techniques": [{"id": "DTE0015"}, ...]}],
     ...
   }
+
+Revoked targets and provenance (spec 1.3.0, shield-to-owl-v1.0.md "v1.3"):
+  Every cited id goes through the shared revoked-by remap; deprecated and
+  unresolved ones are dropped and counted. Each edge carries ruleIds, citedIds
+  and declaredBy (bridge_provenance.py), replaced on every load, so missing
+  bundles or an input that cannot be read fail the step before any write.
 """
 
 import json
 import logging
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Tuple
 
+from .attck_revocations import RevocationRemap
 from .base import AbstractETL
+from .bridge_provenance import Citation, resolve_citations
+from .load_attck import load_revocation_remap
 
 logger = logging.getLogger(__name__)
 
@@ -59,8 +68,11 @@ OPTIONAL MATCH (tt:Technique {attackId: row.attackId})
 OPTIONAL MATCH (ts:SubTechnique {attackId: row.attackId})
 WITH row, coalesce(tt, ts) AS t
 WHERE t IS NOT NULL
-MATCH (dt:DeceptionTechnique {techniqueId: row.techniqueId})
-MERGE (t)-[:COUNTERED_BY]->(dt)
+MATCH (dt:DeceptionTechnique {techniqueId: row.source})
+MERGE (t)-[r:COUNTERED_BY]->(dt)
+SET r.ruleIds    = row.ruleIds,
+    r.citedIds   = row.citedIds,
+    r.declaredBy = row.declaredBy
 """
 
 
@@ -69,7 +81,11 @@ MERGE (t)-[:COUNTERED_BY]->(dt)
 # ---------------------------------------------------------------------------
 
 def _load_techniques(path: Path) -> Dict[str, Dict]:
-    """Load DTE technique definitions; return {techniqueId: record}."""
+    """Load DTE technique definitions; return {techniqueId: record}.
+
+    Raises if the file cannot be read or parsed: the edges to a missing node
+    would be lost without a word.
+    """
     out: Dict[str, Dict] = {}
     try:
         with open(path, encoding="utf-8") as fh:
@@ -89,6 +105,7 @@ def _load_techniques(path: Path) -> Dict[str, Dict]:
             }
     except Exception as exc:
         logger.error(f"[SHIELD] Failed reading {path}: {exc}")
+        raise
     return out
 
 
@@ -144,6 +161,30 @@ def _probe_and_load_mapping(
         return False, {}
 
 
+def shield_edges(
+    mapping: Dict[str, List[str]], remap: RevocationRemap,
+) -> Tuple[List[Dict], Dict[str, int]]:
+    """COUNTERED_BY rows from the {attackId: [techniqueId, ...]} mapping.
+
+    Returns:
+        (rows, stats). One row per edge, {source (DTE techniqueId), attackId,
+        ruleIds, citedIds, declaredBy}; stats counts distinct
+        (techniqueId, cited id).
+    """
+    rows, counts = resolve_citations(
+        (
+            Citation(dte_id, attack_id, "SHIELD")
+            for attack_id, dte_ids in mapping.items()
+            for dte_id in dte_ids
+        ),
+        remap,
+    )
+    return rows, {
+        "countered_by_remapped": counts["remapped"],
+        "countered_by_dropped":  counts["dropped_deprecated"] + counts["unresolved"],
+    }
+
+
 class SHIELDLoader(AbstractETL):
     """ETL loader for SHIELD DeceptionTechnique nodes and COUNTERED_BY edges."""
 
@@ -170,6 +211,8 @@ class SHIELDLoader(AbstractETL):
             "stats":   {
                 "nodes_created": 0,
                 "rels_created":  0,
+                "countered_by_remapped": 0,
+                "countered_by_dropped":  0,
             },
         }
 
@@ -199,6 +242,22 @@ class SHIELDLoader(AbstractETL):
                 )
                 return result
 
+            # Remap before any write
+            remap = load_revocation_remap(self.raw_data_dir)
+            if remap is None:
+                self.log_error(
+                    f"ATT&CK STIX bundles not found under {self.raw_data_dir}: "
+                    "cannot apply the revoked-by remap to COUNTERED_BY"
+                )
+                result["errors"].append("ATT&CK STIX bundles missing")
+                return result
+            edge_rows, edge_stats = shield_edges(mapping, remap)
+            self.log_success(
+                f"COUNTERED_BY remap: {edge_stats['countered_by_remapped']} remapped "
+                f"via revoked-by, {edge_stats['countered_by_dropped']} dropped "
+                "(deprecated or unresolved id)"
+            )
+
             errors: List[str] = []
             nodes_created = 0
             rels_created  = 0
@@ -214,31 +273,20 @@ class SHIELDLoader(AbstractETL):
                 errors.extend(r.get("errors", []))
             self.log_success(f"DeceptionTechnique: {len(dte_nodes)} nodes written")
 
-            # Build and write COUNTERED_BY relationships
-            seen: Set[Tuple[str, str]] = set()
-            rel_recs: List[Dict] = []
-            for attack_id, dte_ids in mapping.items():
-                for dte_id in dte_ids:
-                    pair = (attack_id, dte_id)
-                    if pair not in seen:
-                        seen.add(pair)
-                        rel_recs.append({
-                            "attackId":   attack_id,
-                            "techniqueId": dte_id,
-                        })
-
-            if rel_recs:
+            # Write COUNTERED_BY relationships
+            if edge_rows:
                 r = self.writer.execute_batch(
-                    _CYPHER_COUNTERED_BY, rel_recs, self.batch_size
+                    _CYPHER_COUNTERED_BY, edge_rows, self.batch_size
                 )
                 rels_created += r.get("rels_created", 0)
                 errors.extend(r.get("errors", []))
             self.log_success(
-                f"COUNTERED_BY: {len(rel_recs)} relationships written"
+                f"COUNTERED_BY: {len(edge_rows)} sent, {rels_created} created"
             )
 
             result["stats"]["nodes_created"] = nodes_created
             result["stats"]["rels_created"]  = rels_created
+            result["stats"].update(edge_stats)
             result["errors"]  = errors
             result["success"] = len(errors) == 0
 
