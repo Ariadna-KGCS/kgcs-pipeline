@@ -28,19 +28,20 @@ SCOPES = (
     "Other",
 )
 
+# CWE 5.0 technical impact vocabulary (27 values, as pinned in kgcs-spec 1.3.0).
 CWE_IMPACTS = (
     "Modify Memory", "Read Memory", "Modify Files or Directories",
     "Read Files or Directories", "Modify Application Data",
     "Read Application Data", "DoS: Crash, Exit, or Restart",
     "DoS: Amplification", "DoS: Instability",
     "DoS: Resource Consumption (CPU)", "DoS: Resource Consumption (Memory)",
-    "DoS: Resource Consumption (Other)",
+    "DoS: Resource Consumption (Other)", "DoS: Prevent Access",
     "Execute Unauthorized Code or Commands",
     "Gain Privileges or Assume Identity", "Bypass Protection Mechanism",
     "Hide Activities", "Alter Execution Logic", "Quality Degradation",
     "Unexpected State", "Varies by Context", "Increase Analytical Complexity",
     "Reduce Maintainability", "Reduce Performance", "Reduce Reliability",
-    "Other",
+    "Undefined Behavior", "Other",
 )
 
 CAPEC_IMPACTS = (
