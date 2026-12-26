@@ -280,3 +280,34 @@ def test_capec_ref_on_live_subtechnique_implements_the_parent(tmp_path: Path, fa
         "citedIds": ["T1000.001"],
         "declaredBy": ["ATTCK"],
     }]
+
+
+# ---------------------------------------------------------------------------
+# Unreadable input: the provenance lists are replaced on every load, so a
+# partial read must fail the step instead of writing what could be read
+# ---------------------------------------------------------------------------
+
+def _write_capec(raw: Path, text: str) -> None:
+    (raw / "CAPEC").mkdir()
+    (raw / "CAPEC" / "capec_latest.xml").write_text(text, encoding="utf-8")
+
+
+def test_attck_loader_fails_on_an_unreadable_bundle(attck_raw: Path, fake_writer):
+    _write_capec(attck_raw, _CAPEC_XML.format(patterns=_capec_pattern(571, "1562.001")))
+    (attck_raw / "ATTCK-STIX" / "ics-attack.json").write_text("{", encoding="utf-8")
+
+    result = ATTCKLoader(str(attck_raw), fake_writer, batch_size=100).run()
+
+    assert not result["success"] and result["errors"]
+    assert fake_writer.calls == []
+
+
+def test_attck_loader_fails_on_an_unparsable_capec_xml(attck_raw: Path, fake_writer):
+    # cut off after a complete pattern, which a partial read would still load
+    complete = _CAPEC_XML.format(patterns=_capec_pattern(571, "1562.001"))
+    _write_capec(attck_raw, complete.split("  </Attack_Patterns>")[0])
+
+    result = ATTCKLoader(str(attck_raw), fake_writer, batch_size=100).run()
+
+    assert not result["success"] and result["errors"]
+    assert fake_writer.calls == []

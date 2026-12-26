@@ -44,7 +44,7 @@ IMPLEMENTS (spec 1.1.0 revoked/deprecated targets, 1.3.0 provenance):
   revoked-by remap (attck_revocations.py) BEFORE the sub-technique -> parent
   roll-up; deprecated targets are dropped and counted. Each edge carries
   ruleIds, citedIds and declaredBy (bridge_provenance.py), replaced on every
-  load.
+  load, so an input that cannot be read fails the step before any write.
 
 SHACL invariants enforced here:
   SH-CORE-06: Every Technique has ≥1 PART_OF edge to a Tactic.
@@ -211,7 +211,8 @@ def _capec_taxonomy_pairs(capec_xml_path: Path) -> Set[Tuple[str, str]]:
     """Extract CAPEC -> cited ATT&CK id pairs from CAPEC XML taxonomy mappings.
 
     The cited id is only `T`-prefixed, not rolled up: the revoked-by remap
-    must see the exact id CAPEC cites (see resolve_citations).
+    must see the exact id CAPEC cites (see resolve_citations). Raises if the
+    XML cannot be parsed: a partial read must not reach the graph.
     """
     pairs: Set[Tuple[str, str]] = set()
     ap_tag = f"{{{_CAPEC_NS}}}Attack_Pattern"
@@ -240,6 +241,7 @@ def _capec_taxonomy_pairs(capec_xml_path: Path) -> Set[Tuple[str, str]]:
                 elem.clear()
     except Exception as exc:
         logger.error(f"[ATTCK] Failed parsing CAPEC taxonomy mappings from {capec_xml_path}: {exc}")
+        raise
 
     return pairs
 
@@ -279,6 +281,7 @@ def _load_stix_bundle(
     """Load a STIX bundle JSON, returning {stix_id: object} maps.
 
     Every object is also fed to remap_builder (revoked ones included).
+    Raises if the file cannot be read or parsed.
 
     Returns:
       {
@@ -340,6 +343,7 @@ def _load_stix_bundle(
 
     except Exception as exc:
         logger.error(f"[ATTCK] Failed loading {path}: {exc}")
+        raise
 
     return result
 
