@@ -208,6 +208,7 @@ class CARLoader(AbstractETL):
             if not yaml_files:
                 self.log_warning(f"No YAML files found in {car_dir}")
                 result["success"] = True
+                result["counters"] = {"CAR.detected_by_dropped": 0}
                 return result
 
             # Read everything and remap before any write: an edge takes the
@@ -263,6 +264,9 @@ class CARLoader(AbstractETL):
             result["stats"].update(edge_stats)
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = {
+                "CAR.detected_by_dropped": edge_stats["detected_by_dropped"],
+            }
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")

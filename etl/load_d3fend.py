@@ -363,6 +363,10 @@ class D3FENDLoader(AbstractETL):
             result["stats"].update(edge_stats)
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = {
+                f"D3FEND.{name}": edge_stats[name]
+                for name in ("mitigated_by_dropped_deprecated", "mitigated_by_unresolved")
+            }
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")

@@ -366,6 +366,9 @@ class ENGAGELoader(AbstractETL):
             result["stats"].update(edge_stats)
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = {
+                "ENGAGE.disrupts_dropped": edge_stats["disrupts_dropped"],
+            }
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")

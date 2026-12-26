@@ -49,6 +49,10 @@ CAUSED_BY coverage note:
   skipped and counted in the stats dict.  The SHACL shape allows
   minCount 0 on CAUSED_BY, so this is expected and not an error.
 
+  The load counters CWE.caused_by_placeholder and
+  CWE.caused_by_not_a_weakness differ from those stats: they count distinct
+  values per CVE, in the newest record of each CVE (newest_record.py).
+
 CAUSED_BY provenance (spec 1.1.0, ADR-0002, cve-to-owl-v1.0.md v1.1):
   Exactly one edge per (CVE, CWE) pair, carrying three index-aligned
   string lists, one entry per weaknesses[] entry that names that CWE, in
@@ -84,6 +88,7 @@ from .consequences import (
     unique_attrs,
     unique_texts,
 )
+from .newest_record import NewestRecordCounter
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +116,8 @@ def detect_cwe_namespace(xml_path: Path) -> str:
         return m.group(1)
     raise ValueError(f"Empty CWE catalog: {xml_path}")
 _NVD_SKIP_PREFIXES = ("NVD-CWE-",)
+# The two placeholders CWE.caused_by_placeholder counts.
+_NVD_PLACEHOLDERS = frozenset({"NVD-CWE-Other", "NVD-CWE-noinfo"})
 
 # sourceRoles vocabulary (ADR-0002). The declared ADP list lives in the spec
 # (mappings/cve-to-owl-v1.0.md, "Declared ADP identifiers"); keep this set
@@ -400,6 +407,24 @@ def _aggregate_caused_by(
 
 
 
+def unloaded_weakness_counts(
+    entries: Iterable[Tuple[str, str, str]], loaded_cwe_ids: Set[str],
+) -> Dict[str, int]:
+    """Distinct weaknesses[] values of one CVE record that give no CAUSED_BY.
+
+    caused_by_placeholder: NVD placeholders. caused_by_not_a_weakness: CWE ids
+    that are not a Weakness of the loaded catalog (Category, Grouping, View).
+    """
+    values = {value for value, _, _ in entries}
+    return {
+        "caused_by_placeholder": len(values & _NVD_PLACEHOLDERS),
+        "caused_by_not_a_weakness": sum(
+            1 for value in values
+            if value.startswith("CWE-") and value not in loaded_cwe_ids
+        ),
+    }
+
+
 class CWELoader(AbstractETL):
     """ETL loader for CWE Weakness nodes and CAUSED_BY relationships."""
 
@@ -461,6 +486,15 @@ class CWELoader(AbstractETL):
                 "files_processed":      0,
             },
         }
+
+        unloaded = NewestRecordCounter()
+
+        def _counters() -> Dict[str, int]:
+            totals = unloaded.totals()
+            return {
+                f"CWE.{name}": totals[name]
+                for name in ("caused_by_placeholder", "caused_by_not_a_weakness")
+            }
 
         try:
             self.log_success("Starting CWE ETL")
@@ -530,6 +564,7 @@ class CWELoader(AbstractETL):
                 self.log_warning("No CVE files found — skipping CAUSED_BY load")
                 result["success"] = len(errors) == 0
                 result["errors"] = errors
+                result["counters"] = _counters()
                 return result
 
             rels_created = 0
@@ -555,6 +590,11 @@ class CWELoader(AbstractETL):
                     skipped += placeholders
                     skipped_unmapped += len(unmapped)
                     unmapped_ids.update(unmapped)
+                    unloaded.add(
+                        cve_id, last_modified,
+                        unloaded_weakness_counts(entries, loaded_cwe_ids),
+                        from_modified=is_modified,
+                    )
                     if is_modified:
                         records = newest.remember(cve_id, last_modified, records)
                     else:
@@ -585,6 +625,7 @@ class CWELoader(AbstractETL):
             result["stats"]["pairs_only_in_older"]  = newest.pairs_only_in_older
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = _counters()
 
             self.log_success(
                 f"CAUSED_BY: {rels_created} created, "

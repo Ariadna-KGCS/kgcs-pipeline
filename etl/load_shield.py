@@ -289,6 +289,9 @@ class SHIELDLoader(AbstractETL):
             result["stats"].update(edge_stats)
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = {
+                "SHIELD.countered_by_dropped": edge_stats["countered_by_dropped"],
+            }
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")

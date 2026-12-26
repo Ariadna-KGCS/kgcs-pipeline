@@ -26,6 +26,9 @@ Rules (ssvc-to-owl-v1.0.md, "Transformation Rules"):
      and counted. Entries whose CVE has no Vulnerability node are dropped.
   options[] is read by key, never by position; an entry lacking one of the
   three decision points is counted as malformed and dropped.
+
+Load counters (SSVC.*) count the newest record of each CVE only
+(newest_record.py); the stats count every record read.
 """
 
 import json
@@ -38,6 +41,7 @@ from .base import AbstractETL
 from .decision_common import existing_cve_ids
 from .load_cvss import _ordered_cve_files
 from .load_cwe import _DECLARED_ADP_SOURCES
+from .newest_record import NewestRecordCounter
 
 logger = logging.getLogger(__name__)
 
@@ -106,13 +110,30 @@ def ssvc_records(cve: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], Counter]:
     return out, dropped
 
 
-def iter_ssvc_file(path: Path) -> Iterator[Tuple[List[Dict[str, Any]], Counter]]:
-    """Per-CVE (records, drops) for one NVD file (one file in memory)."""
+def ssvc_counts(records: List[Dict[str, Any]], drops: Counter) -> Dict[str, int]:
+    """The load counters of one CVE record, from what ssvc_records returned."""
+    return {
+        "dropped_non_adp": sum(
+            n for reason, n in drops.items() if reason.startswith("source:")
+        ),
+        "duplicates_collapsed": len(records) - len({r["ssvcId"] for r in records}),
+    }
+
+
+def _iter_cves(path: Path) -> Iterator[Dict[str, Any]]:
+    """Every `cve` object of one NVD file (one file in memory)."""
     with open(path, encoding="utf-8") as fh:
         data = json.load(fh)
     for item in data.get("vulnerabilities", []):
         cve = item.get("cve", {})
-        if cve.get("id") and cve.get("metrics", {}).get("ssvcV203"):
+        if cve.get("id"):
+            yield cve
+
+
+def iter_ssvc_file(path: Path) -> Iterator[Tuple[List[Dict[str, Any]], Counter]]:
+    """Per-CVE (records, drops) for one NVD file, CVEs with ssvcV203 only."""
+    for cve in _iter_cves(path):
+        if cve.get("metrics", {}).get("ssvcV203"):
             yield ssvc_records(cve)
 
 
@@ -147,10 +168,17 @@ class SSVCLoader(AbstractETL):
         drops: Counter = Counter()
         errors: List[str] = []
         seen: set = set()
+        entry_counts = NewestRecordCounter()
+        # decisions of the newest record, keyed by cveId
+        decisions = NewestRecordCounter()
+        without_vulnerability: set = set()
 
         def flush(batch: List[Dict]) -> None:
             present = existing_cve_ids(self.writer, [r["cveId"] for r in batch])
             rows = [r for r in batch if r["cveId"] in present]
+            without_vulnerability.update(
+                r["cveId"] for r in batch if r["cveId"] not in present
+            )
             stats["dropped_no_vulnerability"] += len(batch) - len(rows)
             stats["loaded"] += len(rows)
             r = self.writer.execute_batch(_CYPHER_SSVC, rows, self.batch_size)
@@ -161,7 +189,20 @@ class SSVCLoader(AbstractETL):
         try:
             for path in files:
                 batch: List[Dict] = []
-                for records, dropped in iter_ssvc_file(path):
+                from_modified = path.name == "nvdcve-2.0-modified.json"
+                for cve in _iter_cves(path):
+                    # every record, also one without ssvcV203: the newest counts
+                    records, dropped = ssvc_records(cve)
+                    cve_id, last_modified = cve["id"], cve.get("lastModified", "")
+                    entry_counts.add(
+                        cve_id, last_modified,
+                        ssvc_counts(records, dropped), from_modified,
+                    )
+                    decisions.add(
+                        cve_id, last_modified,
+                        {cve_id: len({r["ssvcId"] for r in records})} if records else {},
+                        from_modified,
+                    )
                     drops.update(dropped)
                     for rec in records:
                         stats["adp_entries"] += 1
@@ -184,7 +225,16 @@ class SSVCLoader(AbstractETL):
         stats["dropped"] = dict(sorted(drops.items()))
         for key, n in sorted(drops.items()):
             self.log_warning(f"dropped {n} entries: {key}")
-        result = {"success": not errors, "errors": errors, "stats": stats}
+        totals, per_cve = entry_counts.totals(), decisions.totals()
+        counters = {
+            "SSVC.dropped_non_adp": totals["dropped_non_adp"],
+            "SSVC.duplicates_collapsed": totals["duplicates_collapsed"],
+            "SSVC.dropped_no_vulnerability": sum(
+                per_cve[cve_id] for cve_id in without_vulnerability
+            ),
+        }
+        result = {"success": not errors, "errors": errors, "stats": stats,
+                  "counters": counters}
         if result["success"]:
             self.log_success(f"Complete: {stats}")
         else:

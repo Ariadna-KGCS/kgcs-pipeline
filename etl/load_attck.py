@@ -407,6 +407,15 @@ def _part_of_pairs(bundle: Dict) -> Tuple[Set[Tuple[str, str]], int]:
     return pairs, unresolved
 
 
+def _load_counters(stats: Dict[str, int]) -> Dict[str, int]:
+    return {
+        f"ATTCK.{name}": stats[name]
+        for name in (
+            "skipped_revoked", "implements_dropped_deprecated", "implements_unresolved",
+        )
+    }
+
+
 class ATTCKLoader(AbstractETL):
     """ETL loader for Technique, SubTechnique, Tactic nodes and relationships."""
 
@@ -458,6 +467,7 @@ class ATTCKLoader(AbstractETL):
             if not files:
                 self.log_warning(f"No STIX JSON files found in {attck_dir}")
                 result["success"] = True
+                result["counters"] = _load_counters(result["stats"])
                 return result
 
             capec_xml_path = self.raw_data_dir / "CAPEC" / "capec_latest.xml"
@@ -651,6 +661,7 @@ class ATTCKLoader(AbstractETL):
             result["stats"]["implements_unresolved"] = impl_counts["unresolved"]
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = _load_counters(result["stats"])
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")

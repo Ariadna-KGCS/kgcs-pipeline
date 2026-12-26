@@ -217,7 +217,12 @@ class EPSSLoader(AbstractETL):
 
         if stats["dropped_no_vulnerability"]:
             self.log_warning(f"{stats['dropped_no_vulnerability']} rows dropped (no Vulnerability node)")
-        result = {"success": not errors, "errors": errors, "stats": stats}
+        result = {
+            "success": not errors, "errors": errors, "stats": stats,
+            "counters": {
+                "EPSS.dropped_no_vulnerability": stats["dropped_no_vulnerability"],
+            },
+        }
         if result["success"]:
             self.log_success(f"Complete: {stats}")
         else:

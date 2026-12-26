@@ -10,6 +10,12 @@ the graph was built from. Not part of the causal chain; no edges.
     pipelineCommit   git rev-parse HEAD of kgcs-pipeline
     sourceSnapshots  one "<SOURCE>=<snapshot>" per standard, read from the
                      same raw files the loaders read
+    loadCounters     one "<STEP>.<counter>=<n>" per name of LOAD_COUNTERS: what
+                     each load step dropped (spec 1.3.0)
+
+loadCounters is written apart from the rest, by key: each write replaces the
+values of the counters it brings and keeps the others, so a step run alone
+(run_all_etl.py --step) updates its own.
 
 Snapshot values (mapping-coverage-matrix-v1.1.md, "Build metadata"): the
 release the source states wherever it states one, else the download instant.
@@ -85,6 +91,32 @@ SET b.specVersion     = $specVersion,
     b.buildTimestamp  = datetime($buildTimestamp),
     b.pipelineCommit  = $pipelineCommit,
     b.sourceSnapshots = $sourceSnapshots
+"""
+
+# mapping-coverage-matrix-v1.3.md, "Load counters", in table order
+LOAD_COUNTERS: Tuple[str, ...] = (
+    "KEV.dropped_no_vulnerability",
+    "EPSS.dropped_no_vulnerability",
+    "SSVC.dropped_non_adp",
+    "SSVC.duplicates_collapsed",
+    "SSVC.dropped_no_vulnerability",
+    "CVSS.entries_not_selected",
+    "CWE.caused_by_placeholder",
+    "CWE.caused_by_not_a_weakness",
+    "ATTCK.skipped_revoked",
+    "ATTCK.implements_dropped_deprecated",
+    "ATTCK.implements_unresolved",
+    "D3FEND.mitigated_by_dropped_deprecated",
+    "D3FEND.mitigated_by_unresolved",
+    "CAR.detected_by_dropped",
+    "SHIELD.countered_by_dropped",
+    "ENGAGE.disrupts_dropped",
+)
+
+# MATCH, never MERGE: without a BuildMetadata node there is no build to describe.
+_CYPHER_LOAD_COUNTERS = """\
+MATCH (b:BuildMetadata)
+SET b.loadCounters = [x IN coalesce(b.loadCounters, []) WHERE NOT split(x, '=')[0] IN $keys] + $values
 """
 
 _NVD_TIMESTAMP = re.compile(rb'"timestamp"\s*:\s*"([^"]+)"')
@@ -255,8 +287,39 @@ def build_record(raw: Path, now: Optional[datetime] = None) -> Tuple[Dict, List[
     return params, missing, dirty
 
 
-def run_build_metadata(writer, raw_data_dir: Path) -> Dict:
-    """Pipeline step: write the BuildMetadata node. Returns {success, errors, stats}."""
+def write_load_counters(writer, counters: Dict[str, int]) -> Dict:
+    """Replace these keys of BuildMetadata.loadCounters, keeping the others.
+
+    Returns {success, errors, stats}. Writes nothing when there are no counters
+    or no BuildMetadata node.
+    """
+    if not counters:
+        return {"success": True, "errors": [], "stats": {"loadCounters": 0}}
+    keys = sorted(counters)
+    values = [f"{key}={counters[key]}" for key in keys]
+    result = writer.execute_one(_CYPHER_LOAD_COUNTERS, {"keys": keys, "values": values})
+    written = result.get("counters", {}).get("properties_set", 0) > 0
+    if result["success"] and not written:
+        logger.warning(
+            f"[BuildMetadata] no BuildMetadata node: not recorded: {', '.join(values)}"
+        )
+    for value in values if written else []:
+        logger.info(f"[BuildMetadata] {value}")
+    return {
+        "success": result["success"],
+        "errors": result["errors"],
+        "stats": {"loadCounters": len(values) if written else 0},
+    }
+
+
+def run_build_metadata(
+    writer, raw_data_dir: Path, counters: Optional[Dict[str, int]] = None,
+) -> Dict:
+    """Pipeline step: write the BuildMetadata node. Returns {success, errors, stats}.
+
+    counters are the load counters of the steps of this run; without them the
+    node keeps the loadCounters it has.
+    """
     try:
         params, missing, dirty = build_record(Path(raw_data_dir))
     except Exception as exc:
@@ -278,7 +341,12 @@ def run_build_metadata(writer, raw_data_dir: Path) -> Dict:
         "snapshots":      len(params["sourceSnapshots"]),
         "missing":        missing,
     }
-    return {"success": result["success"], "errors": result["errors"], "stats": stats}
+    errors = list(result["errors"])
+    if result["success"] and counters:
+        written = write_load_counters(writer, counters)
+        errors += written["errors"]
+        stats.update(written["stats"])
+    return {"success": not errors and result["success"], "errors": errors, "stats": stats}
 
 
 if __name__ == "__main__":
