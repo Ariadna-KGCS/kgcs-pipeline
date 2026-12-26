@@ -1,5 +1,7 @@
 """The record with the newest lastModified supplies the Vulnerability fields."""
 
+import pytest
+
 from etl.load_cve import _CYPHER_VULNERABILITY
 
 
@@ -14,7 +16,10 @@ def _row(cve_id: str, last_modified: str, status: str, description: str) -> dict
     }
 
 
-def test_older_record_never_overrides_the_newer_one(scratch_writer):
+@pytest.mark.parametrize(
+    "batch_size", [1, 1000], ids=["separate-transactions", "one-transaction"]
+)
+def test_older_record_never_overrides_the_newer_one(scratch_writer, batch_size):
     newer = ("2026-02-01T00:00:00.000", "Rejected", "new")
     older = ("2026-01-01T00:00:00.000", "Analyzed", "old")
     rows = [
@@ -24,10 +29,7 @@ def test_older_record_never_overrides_the_newer_one(scratch_writer):
         _row("CVE-2026-0002", *newer),
     ]
 
-    # One record per transaction: the records of one CVE come from different NVD
-    # files, and the loader writes each file on its own. Within a single
-    # transaction the statement would not compare them with each other.
-    result = scratch_writer.execute_batch(_CYPHER_VULNERABILITY, rows, batch_size=1)
+    result = scratch_writer.execute_batch(_CYPHER_VULNERABILITY, rows, batch_size)
 
     assert result["errors"] == []
     stored = scratch_writer.read_rows(

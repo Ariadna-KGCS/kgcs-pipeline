@@ -50,12 +50,15 @@ logger = logging.getLogger(__name__)
 # Cypher statements
 # ---------------------------------------------------------------------------
 
+# The record with the greatest lastModified supplies these fields. Keep the
+# comparison inside FOREACH: projected with WITH, it is computed before the SET of
+# an earlier row of the same transaction, and an older record can win.
 _CYPHER_VULNERABILITY = """\
 UNWIND $batch AS row
 MERGE (v:Vulnerability {cveId: row.cveId})
 ON CREATE SET v.source = row.source, v.published = row.published
-WITH v, row, (v.lastModified IS NULL OR row.lastModified >= v.lastModified) AS newest
-FOREACH (_ IN CASE WHEN newest THEN [1] ELSE [] END |
+FOREACH (_ IN CASE WHEN v.lastModified IS NULL OR row.lastModified >= v.lastModified
+              THEN [1] ELSE [] END |
   SET v.vulnStatus = row.vulnStatus, v.description = row.description,
       v.lastModified = row.lastModified)
 """
