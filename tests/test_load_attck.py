@@ -1,15 +1,20 @@
 from pathlib import Path
 
+import pytest
+
 from etl.attck_revocations import build_revocation_remap
+from etl.bridge_provenance import Citation, resolve_citations
 from etl.load_attck import (
     ATTCKLoader,
+    _bundle_citations,
+    _capec_citations,
     _capec_taxonomy_pairs,
     _load_stix_bundle,
     _normalize_attack_id,
     _normalize_attack_id_to_technique,
     _ordered_stix_files,
     _part_of_pairs,
-    _resolve_implements,
+    load_revocation_remap,
 )
 
 _CAPEC_XML = """<?xml version="1.0" encoding="UTF-8"?>
@@ -77,12 +82,35 @@ def test_capec_taxonomy_pairs_extracts_cited_ids_without_rollup(tmp_path: Path):
         encoding="utf-8",
     )
 
-    # Roll-up happens after the revoked-by remap, in _resolve_implements.
+    # Roll-up happens after the revoked-by remap, in resolve_citations.
     assert _capec_taxonomy_pairs(xml_path) == {
         ("CAPEC-1", "T1574.010"),
         ("CAPEC-1", "T1110"),
         ("CAPEC-2", "T1190"),
     }
+    assert _capec_citations(xml_path) == [
+        Citation("CAPEC-1", "T1110", "CAPEC"),
+        Citation("CAPEC-1", "T1574.010", "CAPEC"),
+        Citation("CAPEC-2", "T1190", "CAPEC"),
+    ]
+
+
+def test_bundle_citations_mark_revoked_and_deprecated_objects_as_inherited(tmp_path: Path):
+    from conftest import stix_technique, write_bundle
+
+    path = write_bundle(tmp_path, "enterprise-attack.json", [
+        stix_technique("attack-pattern--p", "T1000", capec=["CAPEC-1"]),
+        stix_technique("attack-pattern--s", "T1000.001", sub=True, capec=["CAPEC-2"]),
+        stix_technique("attack-pattern--r", "T2000", revoked=True, capec=["CAPEC-3"]),
+        stix_technique("attack-pattern--d", "T4000", deprecated=True, capec=["CAPEC-4"]),
+    ])
+
+    assert sorted(_bundle_citations(_load_stix_bundle(path)), key=lambda c: c.source) == [
+        Citation("CAPEC-1", "T1000", "ATTCK"),
+        Citation("CAPEC-2", "T1000.001", "ATTCK"),
+        Citation("CAPEC-3", "T2000", "ATTCK", inherited=True),
+        Citation("CAPEC-4", "T4000", "ATTCK", inherited=True),
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -145,26 +173,44 @@ def test_remap_follows_revoked_by(attck_raw: Path):
     assert "T1400" in remap.revoked_without_successor
 
 
-def test_resolve_implements_remaps_before_rollup(attck_raw: Path):
+def test_citations_are_remapped_before_the_rollup(attck_raw: Path):
     remap = _remap(attck_raw)
     live_techniques = {"T1059", "T1685", "T1574", "T1623", "T0807"}
-    refs = {
+    citations = [Citation(source, cited, "CAPEC") for source, cited in (
         ("CAPEC-13", "T1562.001"),   # -> T1685, not the revoked T1562
         ("CAPEC-1", "T1574.002"),    # -> T1574.001 -> roll-up T1574
-        ("CAPEC-2", "T1574.001"),    # live sub-technique -> T1574 (collapses)
+        ("CAPEC-2", "T1574.001"),    # live sub-technique -> T1574
         ("CAPEC-3", "T1300"),        # deprecated: dropped
         ("CAPEC-4", "T9999"),        # unknown: unresolved
         ("CAPEC-5", "T1059"),
-    }
-    pairs, counts = _resolve_implements(refs, remap, live_techniques)
+    )]
+    rows, counts = resolve_citations(citations, remap, rollup_to=live_techniques)
 
-    assert pairs == {
+    assert {(r["source"], r["attackId"]) for r in rows} == {
         ("CAPEC-13", "T1685"),
         ("CAPEC-1", "T1574"),
         ("CAPEC-2", "T1574"),
         ("CAPEC-5", "T1059"),
     }
-    assert counts == {"rows": 6, "remapped": 2, "dropped_deprecated": 1, "unresolved": 1}
+    assert counts == {"citations": 6, "remapped": 2, "dropped_deprecated": 1, "unresolved": 1}
+
+
+def test_load_revocation_remap_reads_every_bundle(attck_raw: Path):
+    remap = load_revocation_remap(attck_raw)
+    assert remap.resolve("T1100") == ("remapped", "T1059")
+    assert remap.resolve("T1623") == ("live", "T1623")      # from the mobile bundle
+
+
+def test_load_revocation_remap_is_none_without_bundles(tmp_path: Path):
+    assert load_revocation_remap(tmp_path) is None
+    (tmp_path / "ATTCK-STIX").mkdir()
+    assert load_revocation_remap(tmp_path) is None
+
+
+def test_load_revocation_remap_raises_on_an_unreadable_bundle(attck_raw: Path):
+    (attck_raw / "ATTCK-STIX" / "ics-attack.json").write_text("{", encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_revocation_remap(attck_raw)
 
 
 def test_attck_loader_writes_part_of_by_tactic_id_and_remapped_implements(
@@ -191,14 +237,46 @@ def test_attck_loader_writes_part_of_by_tactic_id_and_remapped_implements(
         c for c, _ in fake_writer.calls if "[:PART_OF]" in c
     )
 
-    implements = {(r["capecId"], r["techniqueId"]) for r in fake_writer.rows("[:IMPLEMENTS]")}
-    assert implements == {
-        ("CAPEC-571", "T1685"),   # CAPEC XML, remapped
-        ("CAPEC-574", "T1574"),   # CAPEC XML, remapped then rolled up
-        ("CAPEC-13", "T1685"),    # STIX capec ref on the revoked T1562
+    implements = {
+        (r["source"], r["attackId"]): (r["ruleIds"], r["citedIds"], r["declaredBy"])
+        for r in fake_writer.rows(":IMPLEMENTS]")
     }
+    assert implements == {
+        # CAPEC XML, remapped
+        ("CAPEC-571", "T1685"): (["revoked_remap"], ["T1562.001"], ["CAPEC"]),
+        # CAPEC XML, remapped then rolled up
+        ("CAPEC-574", "T1574"): (
+            ["revoked_remap+subtechnique_rollup"], ["T1574.002"], ["CAPEC"]),
+        # STIX capec ref on the revoked T1562
+        ("CAPEC-13", "T1685"): (["inherited_from_revoked"], ["T1562"], ["ATTCK"]),
+    }
+    cypher = next(c for c, _ in fake_writer.calls if ":IMPLEMENTS]" in c)
+    for field in ("ruleIds", "citedIds", "declaredBy"):
+        assert f"r.{field}" in cypher and f"row.{field}" in cypher
     stats = result["stats"]
     assert stats["implements"] == 3
     assert stats["implements_remapped"] == 3
     assert stats["implements_dropped_deprecated"] == 2   # CAPEC-600 XML + CAPEC-99 STIX
     assert stats["implements_unresolved"] == 0
+
+
+def test_capec_ref_on_live_subtechnique_implements_the_parent(tmp_path: Path, fake_writer):
+    from conftest import stix_tactic, stix_technique, write_bundle
+
+    raw = tmp_path / "raw"
+    write_bundle(raw / "ATTCK-STIX", "enterprise-attack.json", [
+        stix_tactic("x-mitre-tactic--e", "TA0002", "execution"),
+        stix_technique("attack-pattern--p", "T1000", ["execution"]),
+        stix_technique("attack-pattern--s", "T1000.001", ["execution"], sub=True,
+                       capec=["CAPEC-1"]),
+    ])
+
+    result = ATTCKLoader(str(raw), fake_writer, batch_size=100).run()
+
+    assert result["success"], result["errors"]
+    assert fake_writer.rows(":IMPLEMENTS]") == [{
+        "source": "CAPEC-1", "attackId": "T1000",
+        "ruleIds": ["subtechnique_rollup"],
+        "citedIds": ["T1000.001"],
+        "declaredBy": ["ATTCK"],
+    }]
