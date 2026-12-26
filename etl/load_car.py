@@ -80,7 +80,7 @@ def _load_analytic(path: Path):
         analytic = {
             "analyticId":  analytic_id,
             "title":       data.get("title", ""),
-            "description": (data.get("description", "") or "")[:500],
+            "description": data.get("description", "") or "",
             "platform":    ", ".join(data.get("platforms", [])),
         }
 

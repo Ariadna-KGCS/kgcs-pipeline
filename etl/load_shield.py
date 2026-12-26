@@ -85,7 +85,7 @@ def _load_techniques(path: Path) -> Dict[str, Dict]:
             out[tid] = {
                 "techniqueId":  tid,
                 "name":         item.get("name", ""),
-                "description":  (item.get("description", "") or "")[:500],
+                "description":  item.get("description", "") or "",
             }
     except Exception as exc:
         logger.error(f"[SHIELD] Failed reading {path}: {exc}")

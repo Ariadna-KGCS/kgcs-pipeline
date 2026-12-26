@@ -131,7 +131,7 @@ def _load_concepts(
             out.append({
                 id_field:      concept_id,
                 "name":        item.get("name", ""),
-                "description": (item.get("description", "") or "")[:500],
+                "description": item.get("description", "") or "",
             })
     except Exception as exc:
         logger.error(f"[ENGAGE] Failed loading {path}: {exc}")

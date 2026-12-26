@@ -519,7 +519,7 @@ class ATTCKLoader(AbstractETL):
                         rec = {
                             "attackId":    attack_id,
                             "name":        obj.get("name", ""),
-                            "description": obj.get("description", "")[:1000],
+                            "description": obj.get("description", ""),
                             "domain":      domain,
                         }
                         target = all_subtechniques if is_sub else all_techniques

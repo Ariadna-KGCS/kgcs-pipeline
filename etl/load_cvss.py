@@ -130,7 +130,10 @@ def _iter_score_records(path: Path) -> Generator[Dict, None, None]:
                     "cveId":        cve_id,
                     "version":      version,
                     "baseScore":    float(base_score),
-                    "baseSeverity": cvss_data.get("baseSeverity", ""),
+                    # CVSS 3.x/4.0 carry it in cvssData; NVD puts the 2.0
+                    # one on the metric entry itself.
+                    "baseSeverity": (cvss_data.get("baseSeverity")
+                                     or entry.get("baseSeverity") or ""),
                     "vectorString": cvss_data.get("vectorString", ""),
                 }
 
