@@ -2,6 +2,18 @@
 
 Builds the KGCS Neo4j graph from 13 sources (the ten standards from the NIST NVD and MITRE feeds, plus the CISA KEV catalog, the FIRST EPSS scores and MITRE ATLAS; SSVC decisions are read from the NVD files), following the causal chain defined by [kgcs-spec](https://github.com/Ariadna-KGCS/kgcs-spec). Part of the [Ariadna-KGCS organization](https://github.com/Ariadna-KGCS).
 
+## Ready-made dataset
+
+To query the graph you do not need to run the pipeline. The [`dataset-v1.3.0` release](https://github.com/Ariadna-KGCS/kgcs-pipeline/releases/tag/dataset-v1.3.0) holds `kgcs-2026-12-27.dump` (about 1.1 GB; 7,384,506 nodes, 45,545,250 relationships), written by Neo4j 2026.09.0 Enterprise. **Neo4j Enterprise Edition is required** to load it: Community Edition cannot read its block format.
+
+Download the file, put it alone in a folder, keeping its name, and with the server's own tools run:
+
+```bash
+neo4j-admin database load kgcs-2026-12-27 --from-path=<folder> --overwrite-destination=true
+```
+
+Then, on the `system` database, run ``CREATE DATABASE `kgcs-2026-12-27`;`` (or start it, if it existed). To ask questions of the graph from Claude, see [kgcs-server](https://github.com/Ariadna-KGCS/kgcs-server#readme). The data belongs to its sources: see [`DATASET-NOTICE.md`](DATASET-NOTICE.md).
+
 ## How it works
 
 ```mermaid
