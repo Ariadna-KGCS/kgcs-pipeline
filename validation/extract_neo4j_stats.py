@@ -7,7 +7,9 @@ Usage:
 Options:
     --pretty            Print a formatted table (uses rich library)
     --json              Output raw JSON to stdout
-    --check-minimums    Exit 1 if any node label is below minimum threshold
+    --check-minimums    Exit 1 if any node label is below minimum threshold, or
+                        if the count lists and the graph's labels and
+                        relationship types differ (coverage gaps)
     --log-level LEVEL   Logging verbosity (default: WARNING)
 
 Required environment variables:
@@ -96,6 +98,9 @@ NODE_LABELS = [
     "AtlasTechnique",
     "AtlasSubTechnique",
     "AtlasMitigation",
+    # NVD applicability layer
+    "VulnerabilityConfiguration",
+    "VulnerabilityConfigurationNode",
 ]
 
 # ---------------------------------------------------------------------------
@@ -126,6 +131,11 @@ REL_TYPES = [
     "SPECIALIZES",
     "MITIGATES",
     "ADAPTED_FROM",
+    # NVD applicability layer, CAPEC hierarchy
+    "HAS_CONFIGURATION",
+    "HAS_NODE",
+    "MATCHES_CRITERIA",
+    "CHILD_OF",
 ]
 
 # ---------------------------------------------------------------------------
@@ -143,14 +153,37 @@ FRESHNESS_QUERIES: Dict[str, str] = {
 # Stats collection
 # ---------------------------------------------------------------------------
 
+def coverage_gaps(found_labels: set, found_types: set) -> list[str]:
+    """What the graph holds and the count lists omit, and the reverse."""
+    gaps: list[str] = []
+    for kind, found, listed in (
+        ("label", set(found_labels), set(NODE_LABELS)),
+        ("relationship type", set(found_types), set(REL_TYPES)),
+    ):
+        gaps += [f"{kind} {name}: in the graph, not in the count list"
+                 for name in sorted(found - listed)]
+        gaps += [f"{kind} {name}: in the count list, not in the graph"
+                 for name in sorted(listed - found)]
+    return gaps
+
+
 def collect_stats(writer) -> Dict[str, Any]:
-    """Query Neo4j for node counts, rel counts, and freshness dates."""
+    """Query Neo4j for node counts, rel counts, freshness dates and coverage gaps."""
     stats: Dict[str, Any] = {
         "nodes": {},
         "relationships": {},
         "freshness": {},
         "errors": [],
     }
+
+    # read_rows raises on failure: an unread schema must not look complete
+    labels = writer.read_rows("CALL db.labels() YIELD label RETURN label")
+    types = writer.read_rows(
+        "CALL db.relationshipTypes() YIELD relationshipType RETURN relationshipType"
+    )
+    stats["coverage_gaps"] = coverage_gaps(
+        {r["label"] for r in labels}, {r["relationshipType"] for r in types}
+    )
 
     # Node counts
     for label in NODE_LABELS:
@@ -278,7 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--check-minimums", action="store_true",
-        help="Exit 1 if any label count is below the expected minimum",
+        help="Exit 1 if any label count is below the expected minimum, or on a coverage gap",
     )
     parser.add_argument(
         "--log-level", default="WARNING",
@@ -324,6 +357,11 @@ def main() -> int:
     else:
         _print_plain(stats, EXPECTED_MINIMUMS)
 
+    if stats["coverage_gaps"]:
+        print("\nCoverage gaps:", file=sys.stderr)
+        for gap in stats["coverage_gaps"]:
+            print(f"  {gap}", file=sys.stderr)
+
     if args.check_minimums:
         failures = []
         for label, minimum in EXPECTED_MINIMUMS.items():
@@ -332,6 +370,8 @@ def main() -> int:
                 failures.append(
                     f"{label}: {count:,} < {minimum:,} (minimum)"
                 )
+        if stats["coverage_gaps"]:
+            failures.append(f"{len(stats['coverage_gaps'])} coverage gap(s), listed above")
         if failures:
             print("\nMinimum check FAILED:", file=sys.stderr)
             for f in failures:
