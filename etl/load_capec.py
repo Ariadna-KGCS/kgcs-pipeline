@@ -192,6 +192,7 @@ def _iter_capec_records(
 
     except Exception as exc:
         logger.error(f"[CAPEC] Failed parsing {xml_path}: {exc}")
+        raise
 
 
 class CAPECLoader(AbstractETL):

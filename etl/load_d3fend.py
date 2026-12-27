@@ -91,18 +91,11 @@ def _build_d3fend_id_lookup(d3fend_json_path: Path) -> Dict[str, str]:
     We look for objects that have a 'd3fend-id' (or 'd3f:d3fend-id')
     property and a '@id' that contains a '#Fragment' or '/Fragment'.
 
-    Returns an empty dict if the file is absent or has an unexpected schema
-    (caller will fallback to using the fragment as-is). Raises if the file
+    Returns an empty dict if the file has an unexpected schema (caller will
+    fallback to using the fragment as-is). Raises if the file is absent or
     cannot be read or parsed: the fallback would key the nodes differently.
     """
     lookup: Dict[str, str] = {}
-    if not d3fend_json_path.exists():
-        logger.warning(
-            f"[D3FEND] d3fend.json not found at {d3fend_json_path} — "
-            "falling back to URI fragment as d3fendId"
-        )
-        return lookup
-
     try:
         with open(d3fend_json_path, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -294,10 +287,11 @@ class D3FENDLoader(AbstractETL):
             mappings_p  = d3fend_dir / "d3fend-full-mappings.json"
             ontology_p  = d3fend_dir / "d3fend.json"
 
-            if not mappings_p.exists():
-                self.log_error(f"d3fend-full-mappings.json not found: {mappings_p}")
-                result["errors"].append(f"Missing: {mappings_p}")
-                return result
+            for p in (mappings_p, ontology_p):
+                if not p.exists():
+                    self.log_error(f"Missing: {p}")
+                    result["errors"].append(f"Missing: {p}")
+                    return result
 
             # Build canonical ID lookup from ontology
             id_lookup = _build_d3fend_id_lookup(ontology_p)

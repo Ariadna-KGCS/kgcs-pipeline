@@ -28,6 +28,8 @@ def test_attck_keeps_the_full_description(
     obj = stix_technique("attack-pattern--long", attack_id, sub=sub)
     obj["description"] = _LONG
     write_bundle(tmp_path / "ATTCK-STIX", "enterprise-attack.json", [obj])
+    for domain in ("ics", "mobile"):
+        write_bundle(tmp_path / "ATTCK-STIX", f"{domain}-attack.json", [])
 
     ATTCKLoader(str(tmp_path), fake_writer).run()
 

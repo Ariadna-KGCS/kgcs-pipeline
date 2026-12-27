@@ -18,6 +18,7 @@ Data sources (already downloaded — 3 STIX bundles):
   - data/raw/ATTCK/enterprise-attack.json
   - data/raw/ATTCK/ics-attack.json
   - data/raw/ATTCK/mobile-attack.json
+All three are required, here and in every step that uses the revoked-by remap.
 
 Processing order: enterprise → ics → mobile.
 
@@ -76,6 +77,8 @@ _DOMAIN_MAP = {
     "mobile":     "mobile",
 }
 _DOMAIN_PRIORITY = {"enterprise": 0, "ics": 1, "mobile": 2}
+# The bundles the downloader fetches; the revoked-by remap needs all three.
+_DOMAIN_BUNDLES = tuple(f"{domain}-attack.json" for domain in _DOMAIN_PRIORITY)
 # Kill chain carried by each bundle's techniques (x-mitre-tactic objects
 # have no kill_chain_name of their own; one kill chain per bundle).
 _KILL_CHAIN_BY_DOMAIN = {
@@ -275,6 +278,16 @@ def _ordered_stix_files(attck_dir: Path) -> List[Path]:
     return sorted(attck_dir.glob("*.json"), key=priority)
 
 
+def require_domain_bundles(stix_files: List[Path]) -> None:
+    """Raise FileNotFoundError unless the three domain bundles are in stix_files.
+
+    With one missing, its ids would be dropped as unresolved without an error.
+    """
+    missing = sorted(set(_DOMAIN_BUNDLES) - {path.name for path in stix_files})
+    if missing:
+        raise FileNotFoundError(f"ATT&CK bundles missing: {', '.join(missing)}")
+
+
 def _load_stix_bundle(
     path: Path, remap_builder: Optional[RevocationRemapBuilder] = None,
 ) -> Dict:
@@ -351,12 +364,15 @@ def _load_stix_bundle(
 def load_revocation_remap(raw_data_dir: Path) -> Optional[RevocationRemap]:
     """The revoked-by remap of the bundles under raw_data_dir, None if there are none.
 
-    Raises if a bundle cannot be read: a partial remap would drop or keep the
-    wrong edges.
+    Raises if a domain bundle is missing or a bundle cannot be read: a partial
+    remap would drop or keep the wrong edges.
     """
     attck_dir = _find_attck_dir(raw_data_dir)
     files = _ordered_stix_files(attck_dir) if attck_dir else []
-    return build_revocation_remap(files) if files else None
+    if not files:
+        return None
+    require_domain_bundles(files)
+    return build_revocation_remap(files)
 
 
 def _bundle_citations(bundle: Dict) -> List[Citation]:
@@ -464,11 +480,7 @@ class ATTCKLoader(AbstractETL):
                 return result
 
             files = _ordered_stix_files(attck_dir)
-            if not files:
-                self.log_warning(f"No STIX JSON files found in {attck_dir}")
-                result["success"] = True
-                result["counters"] = _load_counters(result["stats"])
-                return result
+            require_domain_bundles(files)   # before any write
 
             capec_xml_path = self.raw_data_dir / "CAPEC" / "capec_latest.xml"
             # IMPLEMENTS declarations (CAPEC here, ATT&CK per bundle below)

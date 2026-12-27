@@ -282,6 +282,7 @@ def _bridge_raw(raw: Path, cited) -> Path:
     _json(raw / "D3FEND" / "d3fend-full-mappings.json", {"results": {"bindings": [
         {"def_tech": {"value": "d3fend.owl#Foo"}, "off_tech_id": {"value": a}}
         for a in cited]}})
+    _json(raw / "D3FEND" / "d3fend.json", {"@graph": []})
     car = raw / "car" / "analytics"
     car.mkdir(parents=True)
     (car / "CAR-1.yaml").write_text(yaml.safe_dump(

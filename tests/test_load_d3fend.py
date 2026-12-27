@@ -126,3 +126,16 @@ def test_d3fend_loader_fails_on_an_unreadable_source(
     result = D3FENDLoader(str(attck_raw), fake_writer).run()
     assert not result["success"] and result["errors"]
     assert fake_writer.calls == []
+
+
+def test_d3fend_loader_without_the_ontology_writes_nothing(attck_raw: Path, fake_writer):
+    """Without d3fend.json every node would be keyed by its URI fragment."""
+    _write_d3fend(attck_raw, [_binding("FileAnalysis", "File Analysis", "T1059")])
+    (attck_raw / "D3FEND" / "d3fend.json").unlink()
+
+    result = D3FENDLoader(str(attck_raw), fake_writer).run()
+
+    assert not result["success"]
+    assert any("d3fend.json" in e for e in result["errors"])
+    assert "counters" not in result
+    assert fake_writer.calls == []

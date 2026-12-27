@@ -327,6 +327,7 @@ def _iter_vuln_records(path: Path) -> Generator[Tuple[Dict, List, List, Tuple[Li
 
     except Exception as exc:
         logger.error(f"[CVE] Failed reading {path}: {exc}")
+        raise
 
 
 class CVELoader(AbstractETL):

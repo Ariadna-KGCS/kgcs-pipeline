@@ -17,9 +17,9 @@ lastModified wins and, on a tie, the later file. The NVD-derived counters
 replicate the counters, which keep the modified-feed record on a tie
 (etl/newest_record.py).
 
-Several loaders log an input they cannot read and go on. Here a missing input,
-or any error an etl module logs, fails the run: a figure computed from part of
-the inputs would agree with a graph loaded from the same part.
+A missing input, or any error an etl module logs, fails the run: a figure
+computed from part of the inputs would agree with a graph loaded from the same
+part.
 
 Usage (from the repo root):
     python validation/expected_v13_deltas.py --raw-data-dir <raw> --json out.json
@@ -32,6 +32,7 @@ import json
 import logging
 import os
 import sys
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Set, Tuple
@@ -328,6 +329,9 @@ def compute(raw: Path) -> Dict:
     etl_log.addHandler(errors)
     try:
         result = _figures(raw, inputs, errors)
+    except ET.ParseError:
+        errors.check()      # the reader logged which file: name it
+        raise
     finally:
         etl_log.removeHandler(errors)
     errors.check()

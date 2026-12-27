@@ -213,6 +213,14 @@ def test_load_revocation_remap_raises_on_an_unreadable_bundle(attck_raw: Path):
         load_revocation_remap(attck_raw)
 
 
+@pytest.mark.parametrize("domain", ["enterprise", "ics", "mobile"])
+def test_load_revocation_remap_needs_the_three_domain_bundles(attck_raw: Path, domain):
+    """A missing domain's ids would be dropped as unresolved."""
+    (attck_raw / "ATTCK-STIX" / f"{domain}-attack.json").unlink()
+    with pytest.raises(FileNotFoundError, match=f"{domain}-attack.json"):
+        load_revocation_remap(attck_raw)
+
+
 def test_attck_loader_writes_part_of_by_tactic_id_and_remapped_implements(
     attck_raw: Path, fake_writer
 ):
@@ -270,6 +278,8 @@ def test_capec_ref_on_live_subtechnique_implements_the_parent(tmp_path: Path, fa
         stix_technique("attack-pattern--s", "T1000.001", ["execution"], sub=True,
                        capec=["CAPEC-1"]),
     ])
+    for domain in ("ics", "mobile"):
+        write_bundle(raw / "ATTCK-STIX", f"{domain}-attack.json", [])
 
     result = ATTCKLoader(str(raw), fake_writer, batch_size=100).run()
 

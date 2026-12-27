@@ -246,6 +246,7 @@ def _iter_weakness_records(
                 elem.clear()   # release memory
     except Exception as exc:
         logger.error(f"[CWE] Failed parsing {xml_path}: {exc}")
+        raise
 
 
 def _iter_weakness_nodes(xml_path: Path) -> Generator[Dict, None, None]:
@@ -317,6 +318,7 @@ def _iter_cve_weaknesses(
                 yield cve_id, cve.get("lastModified", ""), _weakness_entries(cve)
     except Exception as exc:
         logger.error(f"[CWE] Failed reading {path}: {exc}")
+        raise
 
 
 class _NewestRecordRule:
@@ -564,8 +566,7 @@ class CWELoader(AbstractETL):
                 self.log_warning("No CVE files found — skipping CAUSED_BY load")
                 result["success"] = len(errors) == 0
                 result["errors"] = errors
-                result["counters"] = _counters()
-                return result
+                return result                # no counters: no CVE was read
 
             rels_created = 0
             edges_written = 0

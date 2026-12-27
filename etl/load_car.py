@@ -207,8 +207,7 @@ class CARLoader(AbstractETL):
             yaml_files = sorted(car_dir.glob("*.yaml"))
             if not yaml_files:
                 self.log_warning(f"No YAML files found in {car_dir}")
-                result["success"] = True
-                result["counters"] = {"CAR.detected_by_dropped": 0}
+                result["success"] = True     # no counters: nothing was read
                 return result
 
             # Read everything and remap before any write: an edge takes the

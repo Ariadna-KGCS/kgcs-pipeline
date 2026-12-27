@@ -160,6 +160,7 @@ def _iter_score_records(
 
     except Exception as exc:
         logger.error(f"[CVSS] Failed reading {path}: {exc}")
+        raise
 
 
 class CVSSLoader(AbstractETL):
@@ -209,8 +210,7 @@ class CVSSLoader(AbstractETL):
             files = _ordered_cve_files(cve_dir)
             if not files:
                 self.log_warning(f"No CVE JSON files found in {cve_dir}")
-                result["success"] = True
-                result["counters"] = _counters()
+                result["success"] = True     # no counters: nothing was read
                 return result
 
             total_nodes = 0
