@@ -17,7 +17,7 @@ Required environment variables:
 
 Exit codes:
     0  Stats retrieved (and minimums passed if --check-minimums)
-    1  Connection error or minimum check failure
+    1  Connection error, a count whose query errored, or minimum check failure
 """
 
 import argparse
@@ -362,6 +362,12 @@ def main() -> int:
         for gap in stats["coverage_gaps"]:
             print(f"  {gap}", file=sys.stderr)
 
+    # collect_stats stores -1 for a count whose query errored
+    errored = [name for counts in (stats["nodes"], stats["relationships"])
+               for name, count in counts.items() if count < 0]
+    if errored:
+        print(f"\nCount failed: {', '.join(errored)}", file=sys.stderr)
+
     if args.check_minimums:
         failures = []
         for label, minimum in EXPECTED_MINIMUMS.items():
@@ -372,6 +378,8 @@ def main() -> int:
                 )
         if stats["coverage_gaps"]:
             failures.append(f"{len(stats['coverage_gaps'])} coverage gap(s), listed above")
+        if errored:
+            failures.append(f"{len(errored)} count(s) failed, listed above")
         if failures:
             print("\nMinimum check FAILED:", file=sys.stderr)
             for f in failures:
@@ -380,7 +388,7 @@ def main() -> int:
         else:
             print("\nMinimum check PASSED.", file=sys.stderr)
 
-    return 0
+    return 1 if errored else 0
 
 
 if __name__ == "__main__":

@@ -46,6 +46,7 @@ class _StatsWriter:
     """A graph above every minimum, holding the given labels and types."""
 
     labels: tuple = ()
+    errored: tuple = ()   # queries holding one of these return None
 
     def __enter__(self):
         return self
@@ -54,6 +55,8 @@ class _StatsWriter:
         return None
 
     def read_one(self, cypher, params=None):
+        if any(marker in cypher for marker in self.errored):
+            return None
         return 10_000_000
 
     def read_rows(self, cypher, params=None):
@@ -76,3 +79,22 @@ def test_check_minimums_fails_on_a_coverage_gap(monkeypatch, capsys, labels, arg
 
     assert main() == code
     assert ("Grouping" in capsys.readouterr().err) is ("Grouping" in labels)
+
+
+@pytest.mark.parametrize("marker, name", [
+    ("[r:HAS_NODE]", "HAS_NODE"),                                  # relationship type
+    ("(n:VulnerabilityConfiguration)", "VulnerabilityConfiguration"),  # label, no minimum
+])
+@pytest.mark.parametrize("argv", [[], ["--check-minimums"]])
+def test_a_count_that_errors_fails_the_script(monkeypatch, capsys, marker, name, argv):
+    for var in ("NEO4J_URI", "NEO4J_USER", "NEO4J_PASSWORD"):
+        monkeypatch.setenv(var, "unused")
+    monkeypatch.setattr(_StatsWriter, "labels", tuple(NODE_LABELS))
+    monkeypatch.setattr(_StatsWriter, "errored", (marker,))
+    monkeypatch.setattr(etl, "Neo4jWriter", _StatsWriter)
+    monkeypatch.setattr(sys, "argv", ["extract_neo4j_stats.py", "--json", *argv])
+
+    assert main() == 1
+    err = capsys.readouterr().err
+    assert f"Count failed: {name}" in err
+    assert "Minimum check PASSED" not in err
