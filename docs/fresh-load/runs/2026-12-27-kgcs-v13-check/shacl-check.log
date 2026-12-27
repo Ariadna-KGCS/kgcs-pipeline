@@ -1,0 +1,3 @@
+INFO     etl.neo4j_writer: Neo4jWriter connected to bolt://localhost:7687 (database=kgcs-v13-check)
+INFO     shacl_export_check: export: 984 Weakness, 615 AttackPattern, 1278 CWE Consequence, 814 CAPEC Consequence, 1212 DEMONSTRATED_BY, BuildMetadata yes; 30664 triples
+INFO     shacl_export_check: CONFORMS against cwe.shacl.ttl, capec.shacl.ttl, core.shacl.ttl, build.shacl.ttl (pinned spec/shapes)
