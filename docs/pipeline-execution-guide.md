@@ -117,8 +117,13 @@ Notes:
   (`etl/attck_revocations.py`): revoked ids are remapped to their live
   successor, deprecated ones dropped, unknown ids counted as unresolved. The
   counts are logged (`car`, `shield` and `engage` add the last two together as
-  dropped). `d3fend`, `car`, `shield` and `engage` fail, writing nothing, when
-  the ATT&CK bundles or one of their own files cannot be read.
+  dropped). The six need the three domain bundles (enterprise, ICS, mobile)
+  and fail before any write when one is missing or cannot be read; `d3fend`,
+  `car`, `shield` and `engage` also when one of their own files is (`d3fend.json`
+  included).
+- **Unreadable inputs.** `cpe`, `cve`, `cvss`, `cwe` and `capec` fail when an
+  input file cannot be read; what was written before the failure stays
+  (`docs/fresh-load.md`, "After a failed step").
 - **Not steps.** `etl/consequences.py`, `etl/cve_applicability.py`,
   `etl/decision_common.py` and `etl/attck_revocations.py` are shared helpers;
   `etl/base.py` is the loader base class and `etl/neo4j_writer.py` the
@@ -251,7 +256,9 @@ Other options: `--shapes-dir` (default `spec/shapes`), `--owl-dir` (default
 **`--partial-load` rule.** A full load has exactly one `BuildMetadata` node.
 Without the flag, 0 nodes fails (known causes: a graph loaded by a pipeline older
 than spec 1.1, or a partial load with `--step`). With the flag, 0 nodes is a
-warning and the report says why. More than one node always fails. Q7 and any
+warning and the report says why. More than one node always fails. With one node,
+`load_counters_complete` requires its `loadCounters` to hold exactly the 16 names
+of `LOAD_COUNTERS`; with the flag a difference is a warning. Q7 and any
 pre-release validation run **without** `--partial-load`; the flag exists only for
 development and partial loads.
 
@@ -273,7 +280,7 @@ data outside that vocabulary, which spec 1.3.0 admits.
 | Decision extension | `decision_leaf_adherence`, `decision_no_chain_edges`, `kev_one_per_vulnerability`, `epss_one_per_cve_date`, `epss_values`, `ssvc_values` | leaves have exactly one incoming `has_*` edge from their `Vulnerability`; nothing leaves a leaf; value ranges and key formats |
 | ATLAS | `atlas_boundary`, `atlas_no_attck_hierarchy_types`, `adapted_from_targets`, `adapted_from_provenance`, `adapted_from_at_most_one`, `atlas_technique_achieves`, `atlas_subtechnique_specializes`, `atlas_mitigation_mitigates` | only outgoing `ADAPTED_FROM` crosses into ATT&CK; ATLAS never uses `PART_OF` / `SUBTECHNIQUE_OF`; edge provenance and cardinalities |
 | Spec 1.3.0 | `vuln_status_present_and_known`, `vuln_description_present`, `isolated_vulnerabilities_are_rejected`, `bridge_provenance_aligned`, `bridge_provenance_vocabulary`, `weakness_vocabulary` | every `Vulnerability` has a known `vulnStatus` and a description, and one with no edge is `Rejected`; every bridge edge has aligned provenance lists in the ADR-0009 vocabularies; CWE enumerations |
-| Build | `build_metadata_singleton` | exactly one `BuildMetadata` node (see `--partial-load`) |
+| Build | `build_metadata_singleton`, `load_counters_complete` | exactly one `BuildMetadata` node, with exactly the 16 `loadCounters` (see `--partial-load`); neither is in `_POST_LOAD_CHECKS` |
 
 ### Offline expected counts and the graph-quality gate
 

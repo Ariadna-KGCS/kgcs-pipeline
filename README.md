@@ -75,13 +75,13 @@ The script is idempotent: it wipes and rebuilds the gitignored `spec/` from the 
 
 `python validation/validate_all_standards.py --post-load` checks the loaded graph
 (details in `docs/pipeline-execution-guide.md`). A full load has exactly one
-`BuildMetadata` node. `--partial-load` turns a missing one into a warning, for
-development and `--step` loads only; more than one always fails. Q7 and any
+`BuildMetadata` node, with the 16 load counters. `--partial-load` turns a missing
+node or counter into a warning, for development and `--step` loads only; more than one always fails. Q7 and any
 pre-release validation run **without** `--partial-load`.
 
 ## Status
 
-Release **v1.2.1** builds against `kgcs-spec` **1.2.1** (`sync_spec.py --check` green). Last full load validated 2026-11-27 on Neo4j `kgcs-2026-11-27`, from a fresh download (verdict GREEN: 16/16 ETL steps — constraints, the chain, KEV/EPSS/SSVC decision leaves, ATLAS, build metadata — 7,203,640 nodes reconciled, 34/35 post-load checks; the one red, `cwe_consequence_vocabulary`, flags CWE 5.0 values outside the spec 1.2.1 vocabulary; ETL in 72.5 min with the server memory sized as `docs/fresh-load.md` step 2 describes; details in `docs/fresh-load/runs/2026-11-27-kgcs-2026-11-27/README.md`). The same code first reproduced the 2026-11-01 build count for count from that build's inputs (`docs/fresh-load/runs/2026-11-27-kgcs-2026-11-rc/README.md`). Previous full loads: 2026-11-01 on `kgcs-2026-11`, 2026-09-28 on `kgcs-v12`; expected deltas in `docs/spec-v1.2-deltas.md`. CI (`Test` workflow): `sync_spec.py` + `--check` + `pytest tests/`. With `kgcs-spec` 1.3.0, not yet loaded in full, `pytest tests/` run locally gives 361 passed and 90 skipped (2026-12-27); the skipped tests run Cypher on a scratch Neo4j (`KGCS_TEST_DATABASE`). Pre-seed design notes live in `docs/historical/`.
+Release **v1.2.1** builds against `kgcs-spec` **1.2.1** (`sync_spec.py --check` green). Last full load validated 2026-11-27 on Neo4j `kgcs-2026-11-27`, from a fresh download (verdict GREEN: 16/16 ETL steps — constraints, the chain, KEV/EPSS/SSVC decision leaves, ATLAS, build metadata — 7,203,640 nodes reconciled, 34/35 post-load checks; the one red, `cwe_consequence_vocabulary`, flags CWE 5.0 values outside the spec 1.2.1 vocabulary; ETL in 72.5 min with the server memory sized as `docs/fresh-load.md` step 2 describes; details in `docs/fresh-load/runs/2026-11-27-kgcs-2026-11-27/README.md`). The same code first reproduced the 2026-11-01 build count for count from that build's inputs (`docs/fresh-load/runs/2026-11-27-kgcs-2026-11-rc/README.md`). Previous full loads: 2026-11-01 on `kgcs-2026-11`, 2026-09-28 on `kgcs-v12`; expected deltas in `docs/spec-v1.2-deltas.md`. CI (`Test` workflow): `sync_spec.py` + `--check` + `pytest tests/`. With `kgcs-spec` 1.3.0, not yet loaded in full, `pytest tests/` run locally gives 421 passed and 100 skipped (2026-12-27); the skipped tests run Cypher on a scratch Neo4j (`KGCS_TEST_DATABASE`). Pre-seed design notes live in `docs/historical/`.
 
 ### Open decisions (2026-12-21)
 
