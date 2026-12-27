@@ -183,15 +183,21 @@ fresh download): compare the two count by count. The five bridges must equal
 the offline expected values and every other label and relationship type must
 equal the earlier build.
 
+Extract the base from the earlier database (read-only) with this pipeline's
+script. This session's `NEO4J_DATABASE` still names the new database, so the
+command sets the earlier one and restores it:
+
 ```powershell
-python validation\compare_builds.py --base <base-stats.json> --new <run-dir>\stats.json --expected <run-dir>\expected-v13.json 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-builds.log
+$env:NEO4J_DATABASE='<base-database>'; python validation\extract_neo4j_stats.py --json > <run-dir>\stats-base.json; $env:NEO4J_DATABASE='<database>'
+python validation\compare_builds.py --base <run-dir>\stats-base.json --new <run-dir>\stats.json --expected <run-dir>\expected-v13.json 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-builds.log
 ```
 
-`<base-stats.json>` comes from this pipeline's `extract_neo4j_stats.py --json`
-on the earlier database (read-only): a `stats.json` committed by a run before
-spec 1.3.0 has no coverage information and is refused. Gate — exit 0, and the
-`sourceSnapshots` of the two `BuildMetadata` nodes are equal (the script does
-not read them).
+Each stats file names the database it was read from, and the comparison is
+refused when both name the same one. A `stats.json` committed by a run before
+spec 1.3.0 names none, has no coverage information and is refused too. The
+UTF-16 that Windows PowerShell 5.1 writes with `>` is read as is. Gate — exit 0,
+and the `sourceSnapshots` of the two `BuildMetadata` nodes are equal (the script
+does not read them).
 
 ## Step 4 — Sample, not just aggregates
 

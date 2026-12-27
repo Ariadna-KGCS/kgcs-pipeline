@@ -15,6 +15,7 @@ BRIDGE_EXPECTED = {
 
 def _base():
     return {
+        "database": "kgcs-base",
         "nodes": {"Vulnerability": 433070, "Technique": 383},
         "relationships": {"CAUSED_BY": 379138, "IMPLEMENTS": 244, "MITIGATED_BY": 3087,
                           "DETECTED_BY": 278, "COUNTERED_BY": 255, "DISRUPTS": 593},
@@ -26,6 +27,7 @@ def _base():
 
 def _new():
     new = _base()
+    new["database"] = "kgcs-new"
     new["relationships"].update(BRIDGE_EXPECTED)
     return new
 
@@ -52,7 +54,7 @@ def test_a_label_that_changes_is_not_ok():
 
 
 def test_a_bridge_equal_to_the_base_and_not_to_the_expected_is_not_ok():
-    rows = cb.compare(_base(), _base(), BRIDGE_EXPECTED)
+    rows = cb.compare(_base(), dict(_base(), database="kgcs-new"), BRIDGE_EXPECTED)
     assert _bad(rows) == ["DETECTED_BY", "COUNTERED_BY", "DISRUPTS"]
 
 
@@ -86,6 +88,7 @@ def test_a_coverage_gap_is_not_ok(side):
 @pytest.mark.parametrize("broken", [
     {}, {"nodes": {}, "relationships": {}, "coverage_gaps": []},
     {"nodes": {"A": 1}, "relationships": {"B": 1}},        # an older stats script
+    {"nodes": {"A": 1}, "relationships": {"B": 1}, "coverage_gaps": []},  # names no database
 ])
 def test_stats_without_counts_or_coverage_are_refused(broken):
     with pytest.raises(ValueError):
@@ -116,8 +119,18 @@ def test_cli_exits_0_when_every_row_is_ok(tmp_path, monkeypatch, capsys):
 
 
 def test_cli_exits_1_on_a_row_that_is_not_ok(tmp_path, monkeypatch, capsys):
-    assert _run(tmp_path, monkeypatch, _base()) == 1
+    assert _run(tmp_path, monkeypatch, dict(_base(), database="kgcs-new")) == 1
     assert "DIFF" in capsys.readouterr().out
+
+
+def test_cli_exits_1_when_both_stats_come_from_one_database(tmp_path, monkeypatch, capsys):
+    # every count is the expected one: only the database name gives it away
+    same = dict(_new(), database="kgcs-base")
+
+    assert _run(tmp_path, monkeypatch, same) == 1
+
+    out = capsys.readouterr().out
+    assert "kgcs-base" in out and "EQUAL" not in out
 
 
 def test_cli_reads_the_utf16_of_a_windows_powershell_redirect(tmp_path, monkeypatch):

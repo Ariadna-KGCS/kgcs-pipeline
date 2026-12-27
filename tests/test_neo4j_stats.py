@@ -1,5 +1,6 @@
 """Count lists and coverage gaps of validation/extract_neo4j_stats.py."""
 
+import json
 import sys
 
 import pytest
@@ -60,6 +61,8 @@ class _StatsWriter:
         return 10_000_000
 
     def read_rows(self, cypher, params=None):
+        if "db.info" in cypher:
+            return [{"name": "kgcs-test"}]
         if "db.labels" in cypher:
             return [{"label": name} for name in self.labels]
         return [{"relationshipType": name} for name in REL_TYPES]
@@ -78,7 +81,9 @@ def test_check_minimums_fails_on_a_coverage_gap(monkeypatch, capsys, labels, arg
     monkeypatch.setattr(sys, "argv", ["extract_neo4j_stats.py", "--json", *argv])
 
     assert main() == code
-    assert ("Grouping" in capsys.readouterr().err) is ("Grouping" in labels)
+    out, err = capsys.readouterr()
+    assert json.loads(out)["database"] == "kgcs-test"
+    assert ("Grouping" in err) is ("Grouping" in labels)
 
 
 @pytest.mark.parametrize("marker, name", [

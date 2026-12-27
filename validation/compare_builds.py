@@ -9,8 +9,9 @@ must equal the offline expected values; every other label and relationship
 type must equal the base.
 
 Exit 0 when every row is ok; 1 otherwise, also for a name on one side only, a
-count that errored, a coverage gap (something the stats script did not count)
-or a file that does not hold what the comparison needs.
+count that errored, a coverage gap (something the stats script did not count),
+a file that does not hold what the comparison needs, or --base and --new read
+from the same database (each count would be compared with itself).
 """
 
 import argparse
@@ -26,19 +27,24 @@ _SECTIONS = ("nodes", "relationships")
 def compare(base: Dict, new: Dict, bridge_expected: Dict[str, int]) -> List[Dict]:
     """Rows {name, base, expected, new, ok}: one per label and relationship type.
 
-    Raises ValueError when a side holds no counts or no coverage information,
-    or bridge_expected does not give exactly the five bridges.
+    Raises ValueError when a side holds no counts, no coverage information or
+    no database name, both sides name the same database, or bridge_expected does
+    not give exactly the five bridges.
     """
     if set(bridge_expected) != set(BRIDGES):
         raise ValueError(
             f"expected bridges must be {', '.join(BRIDGES)}, got {sorted(bridge_expected)}")
     for side, stats in (("base", base), ("new", new)):
-        missing = [key for key in _SECTIONS if not stats.get(key)]
+        missing = [key for key in ("database", *_SECTIONS) if not stats.get(key)]
         if "coverage_gaps" not in stats:
             missing.append("coverage_gaps")
         if missing:
             raise ValueError(f"{side} stats hold no {', '.join(missing)}: "
                              "write them with extract_neo4j_stats.py --json")
+    if base["database"] == new["database"]:
+        raise ValueError(
+            f"base and new stats both come from database '{base['database']}': "
+            "extract the base with NEO4J_DATABASE set to the earlier build")
 
     rows: List[Dict] = []
     for section in _SECTIONS:
@@ -76,9 +82,14 @@ def main() -> int:
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
 
     expected = _read_json(args.expected)
-    rows = compare(
-        _read_json(args.base), _read_json(args.new),
-        {name: figures["edges"] for name, figures in expected["bridges"].items()})
+    base, new = _read_json(args.base), _read_json(args.new)
+    bridge_expected = {name: figures["edges"] for name, figures in expected["bridges"].items()}
+    try:
+        rows = compare(base, new, bridge_expected)
+    except ValueError as exc:
+        print(f"REFUSED: {exc}")
+        return 1
+    print(f"Base: {base['database']}. New: {new['database']}.\n")
 
     print("| Name | Base | Expected | New | |\n| --- | ---: | ---: | ---: | --- |")
     for row in rows:

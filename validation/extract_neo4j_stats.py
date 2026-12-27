@@ -168,7 +168,8 @@ def coverage_gaps(found_labels: set, found_types: set) -> list[str]:
 
 
 def collect_stats(writer) -> Dict[str, Any]:
-    """Query Neo4j for node counts, rel counts, freshness dates and coverage gaps."""
+    """Query Neo4j for the database name, node counts, rel counts, freshness dates
+    and coverage gaps."""
     stats: Dict[str, Any] = {
         "nodes": {},
         "relationships": {},
@@ -176,7 +177,10 @@ def collect_stats(writer) -> Dict[str, Any]:
         "errors": [],
     }
 
-    # read_rows raises on failure: an unread schema must not look complete
+    # read_rows raises on failure: an unread schema must not look complete.
+    # The database is the server's answer, not NEO4J_DATABASE (which may be
+    # unset): compare_builds refuses two stats files of one database.
+    stats["database"] = writer.read_rows("CALL db.info() YIELD name RETURN name")[0]["name"]
     labels = writer.read_rows("CALL db.labels() YIELD label RETURN label")
     types = writer.read_rows(
         "CALL db.relationshipTypes() YIELD relationshipType RETURN relationshipType"
