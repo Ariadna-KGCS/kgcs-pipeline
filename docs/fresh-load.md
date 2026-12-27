@@ -71,11 +71,19 @@ check available afterwards is "looks plausible".
 
 ```powershell
 python validation\expected_v12_deltas.py --json <run-dir>\expected-v12.json 2>&1 | Out-File -Encoding utf8 <run-dir>\expected-v12.md
+python validation\expected_v13_deltas.py --json <run-dir>\expected-v13.json 2>&1 | Out-File -Encoding utf8 <run-dir>\expected-v13.md
 ```
 
-Gate — the numbers are in the same order of magnitude as the previous run's
-`expected-v12.json`, and any large move is explained by a feed change seen in
-step 0 (e.g. KEV grows monotonically; ADAPTED_FROM drops only if ATT&CK retired
+`expected_v13_deltas.py` gives what spec 1.3.0 added: nodes per `vulnStatus`,
+descriptions (nodes and total characters, so that a cut text shows), CVSS 2.0
+severities, the five bridges into ATT&CK with their entries per rule and
+declarer, and the 16 `loadCounters`. It reads the NVD files twice and takes a
+few minutes.
+
+Gate — both scripts exit 0 (`expected_v13_deltas.py` stops on an input that is
+missing or cannot be read whole), the numbers are in the same order of
+magnitude as the previous run's `expected-v12.json`, and any large move is
+explained by a feed change seen in step 0 (e.g. KEV grows monotonically; ADAPTED_FROM drops only if ATT&CK retired
 a technique ATLAS references).
 
 ## Step 2 — ETL into a new database
@@ -155,18 +163,35 @@ Same PowerShell session (`$env:NEO4J_DATABASE` still set). All without
 ```powershell
 python validation\validate_all_standards.py --post-load 2>&1 | Out-File -Encoding utf8 <run-dir>\postload.log
 python validation\shacl_export_v12.py 2>&1 | Out-File -Encoding utf8 <run-dir>\shacl-v12.log
+python validation\shacl_export_v13.py 2>&1 | Out-File -Encoding utf8 <run-dir>\shacl-v13.log
 python validation\expected_v12_deltas.py --compare-neo4j --skip-cve 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-v12.log
+python validation\expected_v13_deltas.py --compare-neo4j 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-v13.log
 python validation\expected_graph_deltas.py --skip-cve --json <run-dir>\expected-graph.json
 python validation\check_graph_quality.py --expected <run-dir>\expected-graph.json 2>&1 | Out-File -Encoding utf8 <run-dir>\graph-quality.log
 python validation\extract_neo4j_stats.py --pretty --check-minimums 2>&1 | Out-File -Encoding utf8 <run-dir>\stats.log
 python validation\extract_neo4j_stats.py --json > <run-dir>\stats.json
 ```
 
-Gate — every script exits 0; `compare-v12` reports no difference against
-step 1; stats minimums pass. Known gap: `extract_neo4j_stats.py` omits
-`VulnerabilityConfiguration` / `VulnerabilityConfigurationNode`; reconcile
-total nodes with `MATCH (n) RETURN labels(n)[0] AS l, count(*)` and the ETL
-counters in `etl.log`.
+Gate — every script exits 0; `compare-v12` and `compare-v13` report no
+difference against step 1; stats minimums pass, and `--check-minimums` also
+fails on a label or relationship type that its count lists and the graph do not
+share. Every post-load check must pass, `cwe_consequence_vocabulary` included:
+it was red with spec 1.2.1 on CWE 5.0 values that spec 1.3.0 admits.
+
+**Same inputs as an earlier build** (the verification of a code change, not a
+fresh download): compare the two count by count. The five bridges must equal
+the offline expected values and every other label and relationship type must
+equal the earlier build.
+
+```powershell
+python validation\compare_builds.py --base <base-stats.json> --new <run-dir>\stats.json --expected <run-dir>\expected-v13.json 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-builds.log
+```
+
+`<base-stats.json>` comes from this pipeline's `extract_neo4j_stats.py --json`
+on the earlier database (read-only): a `stats.json` committed by a run before
+spec 1.3.0 has no coverage information and is refused. Gate — exit 0, and the
+`sourceSnapshots` of the two `BuildMetadata` nodes are equal (the script does
+not read them).
 
 ## Step 4 — Sample, not just aggregates
 

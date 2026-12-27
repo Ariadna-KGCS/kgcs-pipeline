@@ -212,10 +212,13 @@ the same session that loaded the database, with `NEO4J_DATABASE` set, and check 
 |---|---|---|---|
 | `validation/validate_all_standards.py` | SHACL: no; `--post-load`: yes | SHACL of the pinned shapes in `spec/shapes/` (the 10 chain standards plus `core.shacl.ttl` invariants), then the post-load Cypher checks | any violation |
 | `validation/expected_v12_deltas.py` | only with `--compare-neo4j` | offline expected nodes and edges of KEV, EPSS, SSVC and ATLAS from `data/raw`; with `--compare-neo4j`, the same read from the graph | any difference (compare mode) |
+| `validation/expected_v13_deltas.py` | only with `--compare-neo4j` | offline expected values of spec 1.3.0 from `--raw-data-dir`: `vulnStatus`, description characters, CVSS 2.0 severities, the five bridges with rules and declarers, the 16 `loadCounters`; with `--compare-neo4j`, the same read from the graph | an input missing or unreadable; any difference (compare mode) |
+| `validation/compare_builds.py` | no | two `extract_neo4j_stats.py --json` outputs of builds from the same inputs: the five bridges against `expected_v13_deltas.py --json`, every other count against the base | any row differs, errored or uncounted |
 | `validation/expected_graph_deltas.py` | no | offline expected edge counts (`PART_OF`, `SUBTECHNIQUE_OF`, `IMPLEMENTS`, `MITIGATED_BY`, `CAUSED_BY`, `DEMONSTRATED_BY`, `CHILD_OF`) in two modes, v1.0 (pre-fix rules) and v1.1 (fixed loaders) | `--check-v10` and v1.0 ≠ the kgcs-demo counts |
 | `validation/check_graph_quality.py` | yes | live edge counts against an `expected-graph.json`, and that no `IMPLEMENTS` / `MITIGATED_BY` endpoint carries a revoked or deprecated ATT&CK id | any check fails |
 | `validation/shacl_export_check.py` | default yes; `--from-raw` no | SHACL on an RDF export of `Weakness`, `AttackPattern`, `Consequence`, `BuildMetadata` against `cwe`, `capec`, `core` and `build` shapes | export does not conform |
 | `validation/shacl_export_v12.py` | default yes; `--from-raw` no | SHACL on an export of the decision leaves and the ATLAS module against `decision.shacl.ttl` and `atlas.shacl.ttl` (`--limit` samples the decision labels, default 500; ATLAS always whole) | export does not conform |
+| `validation/shacl_export_v13.py` | yes | SHACL on an export of `vulnStatus` and `description` (`--limit` per status), every bridge edge and `BuildMetadata` against the `cve`, `derivation` and `build` shapes | export does not conform, or a group of it is empty |
 | `validation/extract_neo4j_stats.py` | yes | label and relationship counts, freshness, minimums (see [Graph Statistics](#graph-statistics)) | `--check-minimums` below a floor |
 | `pytest tests` | no | transform logic of every loader, the build metadata, the SHACL exports; pure Python | any failure |
 
@@ -256,9 +259,10 @@ development and partial loads.
 
 `--post-load` first checks that every uniqueness constraint of
 `init_constraints.UNIQUE_CONSTRAINTS` exists (`constraints_present`; 27 in the
-2026-11-01 log), then runs the 35 named Cypher assertions of `_POST_LOAD_CHECKS`;
-each must return 0 to pass. The 2026-11-01 log shows 34 of the 35 passing; the
-red one, `cwe_consequence_vocabulary`, is CWE 5.0 data outside the spec 1.2.1 vocabulary.
+2026-11-01 log), then runs the 41 named Cypher assertions of `_POST_LOAD_CHECKS`;
+each must return 0 to pass. With spec 1.2.1 there were 35 and the 2026-11-01 log
+shows 34 of them passing: the red one, `cwe_consequence_vocabulary`, was CWE 5.0
+data outside that vocabulary, which spec 1.3.0 admits.
 
 | Group | Check names | Invariant enforced |
 |---|---|---|
@@ -268,6 +272,7 @@ red one, `cwe_consequence_vocabulary`, is CWE 5.0 data outside the spec 1.2.1 vo
 | CWE / CAPEC enrichment | `weakness_required_enrichment`, `consequence_one_parent`, `consequence_is_leaf`, `consequence_key_matches_parent`, `consequence_ordinals_contiguous`, `consequence_scopes_present`, `cwe_consequence_impacts_present`, `cwe_consequence_vocabulary`, `capec_consequence_vocabulary` | spec 1.1.0 enrichment and `Consequence` sub-node rules (ADR-0001), per-standard vocabularies never merged |
 | Decision extension | `decision_leaf_adherence`, `decision_no_chain_edges`, `kev_one_per_vulnerability`, `epss_one_per_cve_date`, `epss_values`, `ssvc_values` | leaves have exactly one incoming `has_*` edge from their `Vulnerability`; nothing leaves a leaf; value ranges and key formats |
 | ATLAS | `atlas_boundary`, `atlas_no_attck_hierarchy_types`, `adapted_from_targets`, `adapted_from_provenance`, `adapted_from_at_most_one`, `atlas_technique_achieves`, `atlas_subtechnique_specializes`, `atlas_mitigation_mitigates` | only outgoing `ADAPTED_FROM` crosses into ATT&CK; ATLAS never uses `PART_OF` / `SUBTECHNIQUE_OF`; edge provenance and cardinalities |
+| Spec 1.3.0 | `vuln_status_present_and_known`, `vuln_description_present`, `isolated_vulnerabilities_are_rejected`, `bridge_provenance_aligned`, `bridge_provenance_vocabulary`, `weakness_vocabulary` | every `Vulnerability` has a known `vulnStatus` and a description, and one with no edge is `Rejected`; every bridge edge has aligned provenance lists in the ADR-0009 vocabularies; CWE enumerations |
 | Build | `build_metadata_singleton` | exactly one `BuildMetadata` node (see `--partial-load`) |
 
 ### Offline expected counts and the graph-quality gate
@@ -301,10 +306,13 @@ python validation\shacl_export_check.py --from-raw data/raw # loader transforms,
 # KevEntry / EpssScore / SsvcDecision and the ATLAS module
 python validation\shacl_export_v12.py --limit 500
 python validation\shacl_export_v12.py --from-raw data/raw --limit 500
+
+# CVE status and description, bridge provenance, load counters (graph only)
+python validation\shacl_export_v13.py
 ```
 
-Both take `--shapes-dir` (default `spec/shapes`) and `--ttl-out` to keep the
-export as Turtle; `shacl_export_check.py` also takes `--limit`.
+All three take `--shapes-dir` (default `spec/shapes`), `--ttl-out` to keep the
+export as Turtle, and `--limit`.
 
 ---
 
@@ -323,13 +331,11 @@ python validation/extract_neo4j_stats.py --json
 python validation/extract_neo4j_stats.py --check-minimums
 ```
 
-It counts 23 node labels (`NODE_LABELS`) and 21 relationship types
-(`REL_TYPES`). **Known gap:** the lists are fixed and omit the labels
-`VulnerabilityConfiguration` and `VulnerabilityConfigurationNode` and the types
-`CHILD_OF`, `HAS_CONFIGURATION`, `HAS_NODE` and `MATCHES_CRITERIA`
-(finding h of `docs/analysis/etl-coverage-2026-11.md`); the 2026-11-01 graph has
-25 labels and 25 types. Reconcile total nodes with
-`MATCH (n) RETURN labels(n)[0] AS l, count(*)` and the counters in `etl.log`.
+It counts 25 node labels (`NODE_LABELS`) and 25 relationship types
+(`REL_TYPES`). A label or type of the graph that the lists omit, or a listed one
+the graph lacks, is a coverage gap: it is printed, kept in the JSON
+(`coverage_gaps`) and fails `--check-minimums`. A count whose query errors makes
+the script exit 1.
 
 ### Expected Minimums
 
