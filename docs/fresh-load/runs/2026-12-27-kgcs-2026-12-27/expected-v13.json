@@ -1,0 +1,93 @@
+{
+  "vulnStatus": {
+    "Analyzed": 85594,
+    "Awaiting Analysis": 18385,
+    "Deferred": 75052,
+    "Modified": 246078,
+    "Received": 8921,
+    "Rejected": 19585,
+    "Undergoing Analysis": 764
+  },
+  "description": {
+    "nodes": 454379,
+    "chars": 166647396
+  },
+  "attack_description_chars": 1204505,
+  "car_description_chars": 73118,
+  "cvss2_with_severity": 198968,
+  "bridges": {
+    "IMPLEMENTS": {
+      "edges": 244,
+      "rules": {
+        "declared": 110,
+        "inherited_from_revoked": 5,
+        "inherited_from_revoked+subtechnique_rollup": 28,
+        "revoked_remap": 6,
+        "revoked_remap+subtechnique_rollup": 8,
+        "subtechnique_rollup": 147
+      },
+      "declaredBy": {
+        "ATTCK": 33,
+        "CAPEC": 271
+      }
+    },
+    "MITIGATED_BY": {
+      "edges": 3087,
+      "rules": {
+        "declared": 3010,
+        "revoked_remap": 88
+      },
+      "declaredBy": {
+        "D3FEND": 3098
+      }
+    },
+    "DETECTED_BY": {
+      "edges": 286,
+      "rules": {
+        "declared": 278,
+        "revoked_remap": 13
+      },
+      "declaredBy": {
+        "CAR": 291
+      }
+    },
+    "COUNTERED_BY": {
+      "edges": 259,
+      "rules": {
+        "declared": 255,
+        "revoked_remap": 4
+      },
+      "declaredBy": {
+        "SHIELD": 259
+      }
+    },
+    "DISRUPTS": {
+      "edges": 596,
+      "rules": {
+        "declared": 593,
+        "revoked_remap": 3
+      },
+      "declaredBy": {
+        "ENGAGE": 596
+      }
+    }
+  },
+  "counters": {
+    "KEV.dropped_no_vulnerability": 0,
+    "EPSS.dropped_no_vulnerability": 8,
+    "SSVC.dropped_non_adp": 499,
+    "SSVC.duplicates_collapsed": 0,
+    "SSVC.dropped_no_vulnerability": 0,
+    "CVSS.entries_not_selected": 84063,
+    "CWE.caused_by_placeholder": 66493,
+    "CWE.caused_by_not_a_weakness": 14517,
+    "ATTCK.skipped_revoked": 251,
+    "ATTCK.implements_dropped_deprecated": 3,
+    "ATTCK.implements_unresolved": 0,
+    "D3FEND.mitigated_by_dropped_deprecated": 11,
+    "D3FEND.mitigated_by_unresolved": 0,
+    "CAR.detected_by_dropped": 0,
+    "SHIELD.countered_by_dropped": 2,
+    "ENGAGE.disrupts_dropped": 0
+  }
+}

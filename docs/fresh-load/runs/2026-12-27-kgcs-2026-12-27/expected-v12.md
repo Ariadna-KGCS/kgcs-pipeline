@@ -1,0 +1,16 @@
+| Item | Expected |
+| --- | --- |
+| AtlasTactic | 16 |
+| AtlasTechnique | 120 |
+| AtlasSubTechnique | 88 |
+| AtlasMitigation | 40 |
+| ACHIEVES | 225 |
+| SPECIALIZES | 88 |
+| MITIGATES | 361 |
+| ADAPTED_FROM | 44 |
+| KevEntry | 1,867 |
+| HAS_KEV_ENTRY | 1,867 |
+| EpssScore | 434,526 |
+| HAS_EPSS | 434,526 |
+| SsvcDecision | 245,454 |
+| HAS_SSVC | 245,454 |

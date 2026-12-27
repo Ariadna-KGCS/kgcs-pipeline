@@ -1,0 +1,211 @@
+{
+  "run": {
+    "date": "2026-12-27",
+    "database": "kgcs-2026-12-27",
+    "neo4j": "2026.09.0 enterprise (read from the server); heap max 8.00GiB, page cache 12.00GiB; other databases online: kgcs-2026-11-27, kgcs-scratch, kgcs-v12, kgcs-v13-check",
+    "pipeline_commit": "3ec5b54ef6eaebfc2b2cec809b95a8ce44616552",
+    "pipeline_branch": "devel",
+    "spec_version": "1.3.0",
+    "python": "3.14.6",
+    "neo4j_driver": "6.2.0",
+    "note": "full build from a fresh download; summary generated from the logs and the graph, then completed by hand with the sample"
+  },
+  "sources": {
+    "cpe": "2026-12-24T23:50:01Z..2026-12-26T23:42:15Z",
+    "cve": "2026-10-21T03:05:24Z..2026-12-27T06:00:03Z",
+    "cvss": "2026-10-21T03:05:24Z..2026-12-27T06:00:03Z",
+    "cwe": "5.1",
+    "capec": "3.9",
+    "attck": "download:2026-12-27;modified-max:2026-12-23",
+    "d3fend": "1.3.0",
+    "car": "download:2026-12-27",
+    "shield": "download:2026-12-27",
+    "engage": "download:2026-12-27",
+    "kev": "2026.12.23",
+    "epss": "2026-12-26;model:v2026.06.15",
+    "atlas": "2026.09",
+    "raw_files": 279,
+    "raw_bytes": 8394754814
+  },
+  "etl": {
+    "steps": 16,
+    "started": "2026-12-27T13:22:34",
+    "finished": "2026-12-27T14:54:28",
+    "duration_min": 91.9,
+    "deadlocks": 0,
+    "errors": 0,
+    "per_step": {
+      "constraints": {
+        "min": 0.1
+      },
+      "cpe": {
+        "nodes": 2590468,
+        "rels": 34299402,
+        "min": 52.0
+      },
+      "cve": {
+        "nodes": 3494848,
+        "rels": 9542447,
+        "min": 33.6
+      },
+      "cvss": {
+        "nodes": 612083,
+        "rels": 612083,
+        "min": 2.4
+      },
+      "kev": {
+        "nodes": 1867,
+        "rels": 1867,
+        "dropped_no_vulnerability": 0
+      },
+      "epss": {
+        "nodes": 434526,
+        "rels": 434526,
+        "dropped_no_vulnerability": 8,
+        "min": 1.1
+      },
+      "ssvc": {
+        "nodes": 245454,
+        "rels": 245454,
+        "adp_entries": 250111,
+        "duplicates_collapsed": 4657,
+        "min": 1.4
+      },
+      "cwe": {
+        "nodes": 985,
+        "rels": 399447,
+        "consequences": 1282,
+        "skipped_nvd_ids": 66507,
+        "skipped_unmapped_cwe": 14577,
+        "min": 1.3
+      },
+      "capec": {
+        "nodes": 615,
+        "rels": 2559
+      },
+      "attck": {
+        "nodes": 974,
+        "rels": 1237,
+        "tactics": 39,
+        "techniques": 383,
+        "subtechniques": 552,
+        "skipped_revoked": 251
+      },
+      "atlas": {
+        "nodes": 264,
+        "rels": 718
+      },
+      "d3fend": {
+        "nodes": 145,
+        "rels": 3087
+      },
+      "car": {
+        "nodes": 102,
+        "rels": 286
+      },
+      "shield": {
+        "nodes": 33,
+        "rels": 259
+      },
+      "engage": {
+        "nodes": 45,
+        "rels": 596
+      },
+      "build_metadata": {
+        "nodes": 1,
+        "snapshots": 13
+      }
+    }
+  },
+  "graph": {
+    "total_nodes": 7384506,
+    "reconciled_with_etl": true,
+    "labels": {
+      "Platform": 1902876,
+      "VulnerabilityConfigurationNode": 1244249,
+      "Reference": 1006137,
+      "VulnerabilityConfiguration": 790083,
+      "PlatformConfiguration": 687592,
+      "Score": 612083,
+      "Vulnerability": 454379,
+      "EpssScore": 434526,
+      "SsvcDecision": 245454,
+      "Consequence": 2096,
+      "KevEntry": 1867,
+      "Weakness": 985,
+      "AttackPattern": 615,
+      "SubTechnique": 552,
+      "Technique": 383,
+      "DefensiveTechnique": 145,
+      "AtlasTechnique": 120,
+      "DetectionAnalytic": 102,
+      "AtlasSubTechnique": 88,
+      "EngagementConcept": 45,
+      "AtlasMitigation": 40,
+      "Tactic": 39,
+      "DeceptionTechnique": 33,
+      "AtlasTactic": 16,
+      "BuildMetadata": 1
+    },
+    "rel_types": {
+      "MATCHES_PLATFORM": 34299402,
+      "MATCHES_CRITERIA": 3338083,
+      "AFFECTS": 2700904,
+      "REFERENCES": 1469128,
+      "HAS_NODE": 1244249,
+      "HAS_CONFIGURATION": 790083,
+      "HAS_SCORE": 612083,
+      "HAS_EPSS": 434526,
+      "CAUSED_BY": 399447,
+      "HAS_SSVC": 245454,
+      "MITIGATED_BY": 3087,
+      "HAS_CONSEQUENCE": 2096,
+      "HAS_KEV_ENTRY": 1867,
+      "DEMONSTRATED_BY": 1212,
+      "DISRUPTS": 596,
+      "SUBTECHNIQUE_OF": 552,
+      "CHILD_OF": 533,
+      "PART_OF": 441,
+      "MITIGATES": 361,
+      "DETECTED_BY": 286,
+      "COUNTERED_BY": 259,
+      "IMPLEMENTS": 244,
+      "ACHIEVES": 225,
+      "SPECIALIZES": 88,
+      "ADAPTED_FROM": 44
+    }
+  },
+  "chain": {
+    "cves": 454379,
+    "cve_with_cwe": 356923,
+    "cve_to_cwe_pct": 78.55,
+    "cve_without_cvss": 26579,
+    "cve_without_cvss_pct": 5.85,
+    "cvss_scores_by_version": {
+      "2.0": 198968,
+      "3.0": 55162,
+      "3.1": 300082,
+      "4.0": 57871
+    }
+  },
+  "validation": {
+    "shacl_tbox": "PASS 10/10 + core invariants",
+    "postload_cypher": "PASS 41/41",
+    "shacl_export_v12": "CONFORMS against decision.shacl.ttl, atlas.shacl.ttl (pinned spec/shapes); 1 warnings",
+    "shacl_export_v13": "CONFORMS against cve.shacl.ttl, derivation.shacl.ttl, build.shacl.ttl (pinned spec/shapes); 0 warnings",
+    "shacl_export_check": "CONFORMS against cwe.shacl.ttl, capec.shacl.ttl, core.shacl.ttl, build.shacl.ttl (pinned spec/shapes)",
+    "compare_v13": "EQUAL",
+    "compare_v12": "EQUAL 8/8",
+    "graph_quality": "PASS 6/6",
+    "minimums": "PASS 14/14"
+  },
+  "verdict": "GREEN — 16/16 ETL steps, 7,384,506 nodes equal to the sum of the step counters, 41/41 post-load checks, SHACL exports conform, offline expected values equal the graph",
+  "not_verified": [
+    "no ATT&CK technique changed since the previous build, so none was read as touched by the latest release; the 179 edited relationships were not inspected",
+    "node-by-node content: the gates compare counts, shapes and expected totals; a handful of records were read",
+    "the schemas written by download_schemas.py (exit code 0, files not inspected)",
+    "kgcs-server ran its graph tests against this database (48 passed); it was not tried from a client",
+    "dump and restore, which come after this file",
+    "reloading an existing database in place with this code"
+  ]
+}

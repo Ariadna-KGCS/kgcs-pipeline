@@ -1,0 +1,428 @@
+2026-12-27T13:22:34 INFO     etl.neo4j_writer: Neo4jWriter connected to bolt://localhost:7687 (database=kgcs-2026-12-27)
+2026-12-27T13:22:34 INFO     run_all_etl: ============================================================
+2026-12-27T13:22:34 INFO     run_all_etl: STEP 1/16: constraints
+2026-12-27T13:22:34 INFO     run_all_etl: ============================================================
+2026-12-27T13:22:34 INFO     etl.init_constraints: Applying Neo4j unique constraints...
+2026-12-27T13:22:36 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Platform.cpeUri
+2026-12-27T13:22:36 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Platform.cpeNameId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: PlatformConfiguration.matchCriteriaId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Vulnerability.cveId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: VulnerabilityConfiguration.vcId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: VulnerabilityConfigurationNode.vcnId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Score.scoreId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Reference.referenceUrl
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Weakness.cweId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: AttackPattern.capecId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Consequence.consequenceId
+2026-12-27T13:22:37 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Technique.attackId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: SubTechnique.attackId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: Tactic.attackId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: DefensiveTechnique.d3fendId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: DetectionAnalytic.analyticId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: DeceptionTechnique.techniqueId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: EngagementConcept.activityId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: EngagementConcept.approachId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: EngagementConcept.goalId
+2026-12-27T13:22:38 INFO     etl.init_constraints:   ✓ UNIQUE constraint: KevEntry.cveId
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ UNIQUE constraint: EpssScore.epssId
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ UNIQUE constraint: SsvcDecision.ssvcId
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ UNIQUE constraint: AtlasTactic.atlasId
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ UNIQUE constraint: AtlasTechnique.atlasId
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ UNIQUE constraint: AtlasSubTechnique.atlasId
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ UNIQUE constraint: AtlasMitigation.atlasId
+2026-12-27T13:22:39 INFO     etl.init_constraints: Applying Neo4j lookup indexes...
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ INDEX: Tactic.phaseName
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ INDEX: Vulnerability.published
+2026-12-27T13:22:39 INFO     etl.init_constraints:   ✓ INDEX: Score.version
+2026-12-27T13:22:39 INFO     etl.init_constraints: Constraints complete: 30/30 applied, 0 errors.
+2026-12-27T13:22:39 INFO     run_all_etl: [constraints] SUCCESS — stats: {}
+2026-12-27T13:22:39 INFO     run_all_etl: ============================================================
+2026-12-27T13:22:39 INFO     run_all_etl: STEP 2/16: cpe
+2026-12-27T13:22:39 INFO     run_all_etl: ============================================================
+2026-12-27T13:22:39 INFO     CPELoader: [CPE] ✓ Starting CPE ETL (streaming mode)
+2026-12-27T13:22:39 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00001.json (1/18, 5%)
+2026-12-27T13:22:55 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00002.json (2/18, 11%)
+2026-12-27T13:23:07 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00003.json (3/18, 16%)
+2026-12-27T13:23:18 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00004.json (4/18, 22%)
+2026-12-27T13:23:30 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00005.json (5/18, 27%)
+2026-12-27T13:23:43 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00006.json (6/18, 33%)
+2026-12-27T13:23:55 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00007.json (7/18, 38%)
+2026-12-27T13:24:07 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00008.json (8/18, 44%)
+2026-12-27T13:24:19 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00009.json (9/18, 50%)
+2026-12-27T13:24:30 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00010.json (10/18, 55%)
+2026-12-27T13:24:49 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00011.json (11/18, 61%)
+2026-12-27T13:25:06 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00012.json (12/18, 66%)
+2026-12-27T13:25:17 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00013.json (13/18, 72%)
+2026-12-27T13:25:31 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00014.json (14/18, 77%)
+2026-12-27T13:25:42 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00015.json (15/18, 83%)
+2026-12-27T13:25:56 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00016.json (16/18, 88%)
+2026-12-27T13:26:10 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00017.json (17/18, 94%)
+2026-12-27T13:26:25 INFO     etl.load_cpe: [CPE] Platform: nvdcpe-2.0-chunk-00018.json (18/18, 100%)
+2026-12-27T13:26:33 INFO     CPELoader: [CPE] ✓ Platform nodes done: 18 files, 1902876 nodes created
+2026-12-27T13:26:33 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00001.json (1/80, 1%)
+2026-12-27T13:26:38 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00002.json (2/80, 2%)
+2026-12-27T13:26:43 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00003.json (3/80, 3%)
+2026-12-27T13:26:49 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00004.json (4/80, 5%)
+2026-12-27T13:26:54 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00005.json (5/80, 6%)
+2026-12-27T13:27:00 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00006.json (6/80, 7%)
+2026-12-27T13:27:02 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00007.json (7/80, 8%)
+2026-12-27T13:27:04 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00008.json (8/80, 10%)
+2026-12-27T13:27:06 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00009.json (9/80, 11%)
+2026-12-27T13:27:08 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00010.json (10/80, 12%)
+2026-12-27T13:27:10 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00011.json (11/80, 13%)
+2026-12-27T13:27:12 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00012.json (12/80, 15%)
+2026-12-27T13:27:14 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00013.json (13/80, 16%)
+2026-12-27T13:27:16 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00014.json (14/80, 17%)
+2026-12-27T13:27:18 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00015.json (15/80, 18%)
+2026-12-27T13:27:20 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00016.json (16/80, 20%)
+2026-12-27T13:27:21 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00017.json (17/80, 21%)
+2026-12-27T13:27:23 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00018.json (18/80, 22%)
+2026-12-27T13:27:24 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00019.json (19/80, 23%)
+2026-12-27T13:27:25 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00020.json (20/80, 25%)
+2026-12-27T13:27:26 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00021.json (21/80, 26%)
+2026-12-27T13:27:27 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00022.json (22/80, 27%)
+2026-12-27T13:27:28 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00023.json (23/80, 28%)
+2026-12-27T13:27:30 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00024.json (24/80, 30%)
+2026-12-27T13:27:32 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00025.json (25/80, 31%)
+2026-12-27T13:27:34 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00026.json (26/80, 32%)
+2026-12-27T13:27:36 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00027.json (27/80, 33%)
+2026-12-27T13:27:38 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00028.json (28/80, 35%)
+2026-12-27T13:27:40 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00029.json (29/80, 36%)
+2026-12-27T13:27:41 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00030.json (30/80, 37%)
+2026-12-27T13:27:43 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00031.json (31/80, 38%)
+2026-12-27T13:27:44 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00032.json (32/80, 40%)
+2026-12-27T13:27:44 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00033.json (33/80, 41%)
+2026-12-27T13:27:45 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00034.json (34/80, 42%)
+2026-12-27T13:27:46 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00035.json (35/80, 43%)
+2026-12-27T13:27:46 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00036.json (36/80, 45%)
+2026-12-27T13:27:47 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00037.json (37/80, 46%)
+2026-12-27T13:27:48 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00038.json (38/80, 47%)
+2026-12-27T13:27:48 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00039.json (39/80, 48%)
+2026-12-27T13:27:49 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00040.json (40/80, 50%)
+2026-12-27T13:27:49 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00041.json (41/80, 51%)
+2026-12-27T13:27:49 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00042.json (42/80, 52%)
+2026-12-27T13:27:50 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00043.json (43/80, 53%)
+2026-12-27T13:27:50 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00044.json (44/80, 55%)
+2026-12-27T13:27:51 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00045.json (45/80, 56%)
+2026-12-27T13:27:52 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00046.json (46/80, 57%)
+2026-12-27T13:27:53 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00047.json (47/80, 58%)
+2026-12-27T13:27:54 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00048.json (48/80, 60%)
+2026-12-27T13:27:54 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00049.json (49/80, 61%)
+2026-12-27T13:27:55 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00050.json (50/80, 62%)
+2026-12-27T13:27:55 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00051.json (51/80, 63%)
+2026-12-27T13:27:55 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00052.json (52/80, 65%)
+2026-12-27T13:27:56 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00053.json (53/80, 66%)
+2026-12-27T13:27:56 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00054.json (54/80, 67%)
+2026-12-27T13:27:57 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00055.json (55/80, 68%)
+2026-12-27T13:27:58 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00056.json (56/80, 70%)
+2026-12-27T13:27:59 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00057.json (57/80, 71%)
+2026-12-27T13:27:59 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00058.json (58/80, 72%)
+2026-12-27T13:27:59 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00059.json (59/80, 73%)
+2026-12-27T13:28:00 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00060.json (60/80, 75%)
+2026-12-27T13:28:01 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00061.json (61/80, 76%)
+2026-12-27T13:28:01 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00062.json (62/80, 77%)
+2026-12-27T13:28:02 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00063.json (63/80, 78%)
+2026-12-27T13:28:02 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00064.json (64/80, 80%)
+2026-12-27T13:28:03 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00065.json (65/80, 81%)
+2026-12-27T13:28:03 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00066.json (66/80, 82%)
+2026-12-27T13:28:04 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00067.json (67/80, 83%)
+2026-12-27T13:28:04 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00068.json (68/80, 85%)
+2026-12-27T13:28:05 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00069.json (69/80, 86%)
+2026-12-27T13:28:05 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00070.json (70/80, 87%)
+2026-12-27T13:28:06 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00071.json (71/80, 88%)
+2026-12-27T13:28:06 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00072.json (72/80, 90%)
+2026-12-27T13:28:08 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00073.json (73/80, 91%)
+2026-12-27T13:28:08 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00074.json (74/80, 92%)
+2026-12-27T13:28:09 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00075.json (75/80, 93%)
+2026-12-27T13:28:10 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00076.json (76/80, 95%)
+2026-12-27T13:28:11 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00077.json (77/80, 96%)
+2026-12-27T13:28:11 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00078.json (78/80, 97%)
+2026-12-27T13:28:11 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00079.json (79/80, 98%)
+2026-12-27T13:28:12 INFO     etl.load_cpe: [CPE] PlatformConfiguration: nvdcpematch-2.0-chunk-00080.json (80/80, 100%)
+2026-12-27T13:28:12 INFO     CPELoader: [CPE] ✓ PlatformConfiguration nodes done: 80 files, 687592 nodes created
+2026-12-27T13:28:12 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00001.json (1/80, 1%)
+2026-12-27T13:28:42 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00002.json (2/80, 2%)
+2026-12-27T13:29:12 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00003.json (3/80, 3%)
+2026-12-27T13:29:43 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00004.json (4/80, 5%)
+2026-12-27T13:30:16 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00005.json (5/80, 6%)
+2026-12-27T13:30:45 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00006.json (6/80, 7%)
+2026-12-27T13:31:18 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00007.json (7/80, 8%)
+2026-12-27T13:31:50 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00008.json (8/80, 10%)
+2026-12-27T13:32:22 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00009.json (9/80, 11%)
+2026-12-27T13:32:50 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00010.json (10/80, 12%)
+2026-12-27T13:33:19 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00011.json (11/80, 13%)
+2026-12-27T13:33:40 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00012.json (12/80, 15%)
+2026-12-27T13:34:02 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00013.json (13/80, 16%)
+2026-12-27T13:34:29 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00014.json (14/80, 17%)
+2026-12-27T13:34:49 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00015.json (15/80, 18%)
+2026-12-27T13:35:20 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00016.json (16/80, 20%)
+2026-12-27T13:35:47 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00017.json (17/80, 21%)
+2026-12-27T13:36:18 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00018.json (18/80, 22%)
+2026-12-27T13:36:44 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00019.json (19/80, 23%)
+2026-12-27T13:37:17 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00020.json (20/80, 25%)
+2026-12-27T13:37:46 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00021.json (21/80, 26%)
+2026-12-27T13:38:15 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00022.json (22/80, 27%)
+2026-12-27T13:38:39 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00023.json (23/80, 28%)
+2026-12-27T13:39:02 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00024.json (24/80, 30%)
+2026-12-27T13:39:24 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00025.json (25/80, 31%)
+2026-12-27T13:39:46 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00026.json (26/80, 32%)
+2026-12-27T13:40:20 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00027.json (27/80, 33%)
+2026-12-27T13:40:44 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00028.json (28/80, 35%)
+2026-12-27T13:41:17 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00029.json (29/80, 36%)
+2026-12-27T13:41:52 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00030.json (30/80, 37%)
+2026-12-27T13:42:23 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00031.json (31/80, 38%)
+2026-12-27T13:42:55 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00032.json (32/80, 40%)
+2026-12-27T13:43:24 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00033.json (33/80, 41%)
+2026-12-27T13:43:58 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00034.json (34/80, 42%)
+2026-12-27T13:44:46 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00035.json (35/80, 43%)
+2026-12-27T13:45:40 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00036.json (36/80, 45%)
+2026-12-27T13:46:28 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00037.json (37/80, 46%)
+2026-12-27T13:47:04 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00038.json (38/80, 47%)
+2026-12-27T13:47:39 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00039.json (39/80, 48%)
+2026-12-27T13:48:15 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00040.json (40/80, 50%)
+2026-12-27T13:48:59 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00041.json (41/80, 51%)
+2026-12-27T13:49:33 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00042.json (42/80, 52%)
+2026-12-27T13:50:08 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00043.json (43/80, 53%)
+2026-12-27T13:50:43 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00044.json (44/80, 55%)
+2026-12-27T13:51:14 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00045.json (45/80, 56%)
+2026-12-27T13:51:50 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00046.json (46/80, 57%)
+2026-12-27T13:52:21 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00047.json (47/80, 58%)
+2026-12-27T13:52:53 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00048.json (48/80, 60%)
+2026-12-27T13:53:24 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00049.json (49/80, 61%)
+2026-12-27T13:53:56 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00050.json (50/80, 62%)
+2026-12-27T13:54:27 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00051.json (51/80, 63%)
+2026-12-27T13:54:59 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00052.json (52/80, 65%)
+2026-12-27T13:55:31 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00053.json (53/80, 66%)
+2026-12-27T13:56:04 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00054.json (54/80, 67%)
+2026-12-27T13:56:39 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00055.json (55/80, 68%)
+2026-12-27T13:57:12 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00056.json (56/80, 70%)
+2026-12-27T13:57:39 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00057.json (57/80, 71%)
+2026-12-27T13:58:12 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00058.json (58/80, 72%)
+2026-12-27T13:58:45 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00059.json (59/80, 73%)
+2026-12-27T13:59:17 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00060.json (60/80, 75%)
+2026-12-27T13:59:48 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00061.json (61/80, 76%)
+2026-12-27T14:00:24 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00062.json (62/80, 77%)
+2026-12-27T14:00:56 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00063.json (63/80, 78%)
+2026-12-27T14:01:28 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00064.json (64/80, 80%)
+2026-12-27T14:02:02 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00065.json (65/80, 81%)
+2026-12-27T14:02:37 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00066.json (66/80, 82%)
+2026-12-27T14:03:11 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00067.json (67/80, 83%)
+2026-12-27T14:03:44 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00068.json (68/80, 85%)
+2026-12-27T14:04:14 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00069.json (69/80, 86%)
+2026-12-27T14:05:04 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00070.json (70/80, 87%)
+2026-12-27T14:06:01 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00071.json (71/80, 88%)
+2026-12-27T14:06:52 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00072.json (72/80, 90%)
+2026-12-27T14:07:43 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00073.json (73/80, 91%)
+2026-12-27T14:08:41 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00074.json (74/80, 92%)
+2026-12-27T14:09:39 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00075.json (75/80, 93%)
+2026-12-27T14:10:35 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00076.json (76/80, 95%)
+2026-12-27T14:11:28 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00077.json (77/80, 96%)
+2026-12-27T14:12:26 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00078.json (78/80, 97%)
+2026-12-27T14:13:19 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00079.json (79/80, 98%)
+2026-12-27T14:14:10 INFO     etl.load_cpe: [CPE] MATCHES_PLATFORM: nvdcpematch-2.0-chunk-00080.json (80/80, 100%)
+2026-12-27T14:14:36 INFO     CPELoader: [CPE] ✓ MATCHES_PLATFORM relationships done: 34299402 created
+2026-12-27T14:14:36 INFO     CPELoader: [CPE] ✓ Complete: {'nodes_created': 2590468, 'rels_created': 34299402, 'platform_files': 18, 'match_files': 80}
+2026-12-27T14:14:36 INFO     run_all_etl: [cpe] SUCCESS — stats: {'nodes_created': 2590468, 'rels_created': 34299402, 'platform_files': 18, 'match_files': 80}
+2026-12-27T14:14:36 INFO     run_all_etl: ============================================================
+2026-12-27T14:14:36 INFO     run_all_etl: STEP 3/16: cve
+2026-12-27T14:14:36 INFO     run_all_etl: ============================================================
+2026-12-27T14:14:36 INFO     CVELoader: [CVE] ✓ Starting CVE ETL (streaming mode)
+2026-12-27T14:14:36 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-modified.json (1/26, 3%)
+2026-12-27T14:14:49 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2002.json (2/26, 7%)
+2026-12-27T14:15:13 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2003.json (3/26, 11%)
+2026-12-27T14:15:20 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2004.json (4/26, 15%)
+2026-12-27T14:15:36 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2005.json (5/26, 19%)
+2026-12-27T14:16:02 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2006.json (6/26, 23%)
+2026-12-27T14:16:40 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2007.json (7/26, 26%)
+2026-12-27T14:17:03 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2008.json (8/26, 30%)
+2026-12-27T14:17:28 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2009.json (9/26, 34%)
+2026-12-27T14:17:54 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2010.json (10/26, 38%)
+2026-12-27T14:18:20 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2011.json (11/26, 42%)
+2026-12-27T14:19:07 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2012.json (12/26, 46%)
+2026-12-27T14:20:18 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2013.json (13/26, 50%)
+2026-12-27T14:21:38 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2014.json (14/26, 53%)
+2026-12-27T14:22:35 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2015.json (15/26, 57%)
+2026-12-27T14:23:15 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2016.json (16/26, 61%)
+2026-12-27T14:23:49 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2017.json (17/26, 65%)
+2026-12-27T14:24:34 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2018.json (18/26, 69%)
+2026-12-27T14:25:15 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2019.json (19/26, 73%)
+2026-12-27T14:25:57 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2020.json (20/26, 76%)
+2026-12-27T14:27:34 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2021.json (21/26, 80%)
+2026-12-27T14:30:21 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2022.json (22/26, 84%)
+2026-12-27T14:34:24 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2023.json (23/26, 88%)
+2026-12-27T14:38:17 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2024.json (24/26, 92%)
+2026-12-27T14:41:51 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2025.json (25/26, 96%)
+2026-12-27T14:45:08 INFO     etl.load_cve: [CVE] Processing nvdcve-2.0-2026.json (26/26, 100%)
+2026-12-27T14:48:12 INFO     CVELoader: [CVE] ✓ Complete: {'nodes_created': 3494848, 'rels_created': 9542447, 'files_processed': 26}
+2026-12-27T14:48:12 INFO     run_all_etl: [cve] SUCCESS — stats: {'nodes_created': 3494848, 'rels_created': 9542447, 'files_processed': 26}
+2026-12-27T14:48:12 INFO     run_all_etl: ============================================================
+2026-12-27T14:48:12 INFO     run_all_etl: STEP 4/16: cvss
+2026-12-27T14:48:12 INFO     run_all_etl: ============================================================
+2026-12-27T14:48:12 INFO     CVSSLoader: [CVSS] ✓ Starting CVSS ETL (streaming mode)
+2026-12-27T14:50:37 INFO     CVSSLoader: [CVSS] ✓ Complete: {'nodes_created': 612083, 'rels_created': 612083, 'files_processed': 26}
+2026-12-27T14:50:37 INFO     run_all_etl: [cvss] SUCCESS — stats: {'nodes_created': 612083, 'rels_created': 612083, 'files_processed': 26}
+2026-12-27T14:50:37 INFO     run_all_etl: ============================================================
+2026-12-27T14:50:37 INFO     run_all_etl: STEP 5/16: kev
+2026-12-27T14:50:37 INFO     run_all_etl: ============================================================
+2026-12-27T14:50:37 INFO     KEVLoader: [KEV] ✓ catalogVersion 2026.12.23, 1867 entries, 0 duplicate cveIDs
+2026-12-27T14:50:38 INFO     KEVLoader: [KEV] ✓ Complete: {'nodes_created': 1867, 'rels_created': 1867, 'catalog_version': '2026.12.23', 'entries': 1867, 'loaded': 1867, 'dropped_no_vulnerability': 0}
+2026-12-27T14:50:38 INFO     run_all_etl: [kev] SUCCESS — stats: {'nodes_created': 1867, 'rels_created': 1867, 'catalog_version': '2026.12.23', 'entries': 1867, 'loaded': 1867, 'dropped_no_vulnerability': 0}
+2026-12-27T14:50:38 INFO     run_all_etl: ============================================================
+2026-12-27T14:50:38 INFO     run_all_etl: STEP 6/16: epss
+2026-12-27T14:50:38 INFO     run_all_etl: ============================================================
+2026-12-27T14:50:38 INFO     EPSSLoader: [EPSS] ✓ epss_scores-2026-12-26.csv.gz: score_date 2026-12-26T12:00:21Z, model v2026.06.15
+2026-12-27T14:51:41 WARNING  EPSSLoader: [EPSS] ⚠ 8 rows dropped (no Vulnerability node)
+2026-12-27T14:51:41 INFO     EPSSLoader: [EPSS] ✓ Complete: {'nodes_created': 434526, 'rels_created': 434526, 'rows': 434534, 'loaded': 434526, 'dropped_no_vulnerability': 8, 'files': ['epss_scores-2026-12-26.csv.gz:2026-12-26:v2026.06.15:434534'], 'skipped_files': [], 'epss_nodes_before': 0, 'epss_nodes_after': 434526}
+2026-12-27T14:51:41 INFO     run_all_etl: [epss] SUCCESS — stats: {'nodes_created': 434526, 'rels_created': 434526, 'rows': 434534, 'loaded': 434526, 'dropped_no_vulnerability': 8, 'files': ['epss_scores-2026-12-26.csv.gz:2026-12-26:v2026.06.15:434534'], 'skipped_files': [], 'epss_nodes_before': 0, 'epss_nodes_after': 434526}
+2026-12-27T14:51:41 INFO     run_all_etl: ============================================================
+2026-12-27T14:51:41 INFO     run_all_etl: STEP 7/16: ssvc
+2026-12-27T14:51:41 INFO     run_all_etl: ============================================================
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 1 entries: source:2fdefc65-d750-4b8d-96ee-6e2c0c42dbfe
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 2 entries: source:2ffdacf6-8681-47df-b023-4f11abd61c1d
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 6 entries: source:44488dab-36db-4358-99f9-bc116477f914
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 226 entries: source:5a6e4751-2f3f-4070-9419-94fb35b644e8
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 11 entries: source:87c8e6ad-f0f5-4ca8-89e2-89f26d6ed932
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 202 entries: source:9119a7d8-5eab-497f-8521-727c672e3725
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 24 entries: source:cve@takeonme.org
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 1 entries: source:ecc0f906-8666-484c-bcf8-c3b7520a72f0
+2026-12-27T14:53:01 WARNING  SSVCLoader: [SSVC] ⚠ dropped 60 entries: source:ics-cert@hq.dhs.gov
+2026-12-27T14:53:01 INFO     SSVCLoader: [SSVC] ✓ Complete: {'nodes_created': 245454, 'rels_created': 245454, 'files_processed': 26, 'adp_entries': 250111, 'duplicates_collapsed': 4657, 'loaded': 245454, 'dropped_no_vulnerability': 0, 'distinct_decisions': 245454, 'dropped': {'source:2fdefc65-d750-4b8d-96ee-6e2c0c42dbfe': 1, 'source:2ffdacf6-8681-47df-b023-4f11abd61c1d': 2, 'source:44488dab-36db-4358-99f9-bc116477f914': 6, 'source:5a6e4751-2f3f-4070-9419-94fb35b644e8': 226, 'source:87c8e6ad-f0f5-4ca8-89e2-89f26d6ed932': 11, 'source:9119a7d8-5eab-497f-8521-727c672e3725': 202, 'source:cve@takeonme.org': 24, 'source:ecc0f906-8666-484c-bcf8-c3b7520a72f0': 1, 'source:ics-cert@hq.dhs.gov': 60}}
+2026-12-27T14:53:02 INFO     run_all_etl: [ssvc] SUCCESS — stats: {'nodes_created': 245454, 'rels_created': 245454, 'files_processed': 26, 'adp_entries': 250111, 'duplicates_collapsed': 4657, 'loaded': 245454, 'dropped_no_vulnerability': 0, 'distinct_decisions': 245454, 'dropped': {'source:2fdefc65-d750-4b8d-96ee-6e2c0c42dbfe': 1, 'source:2ffdacf6-8681-47df-b023-4f11abd61c1d': 2, 'source:44488dab-36db-4358-99f9-bc116477f914': 6, 'source:5a6e4751-2f3f-4070-9419-94fb35b644e8': 226, 'source:87c8e6ad-f0f5-4ca8-89e2-89f26d6ed932': 11, 'source:9119a7d8-5eab-497f-8521-727c672e3725': 202, 'source:cve@takeonme.org': 24, 'source:ecc0f906-8666-484c-bcf8-c3b7520a72f0': 1, 'source:ics-cert@hq.dhs.gov': 60}}
+2026-12-27T14:53:02 INFO     run_all_etl: ============================================================
+2026-12-27T14:53:02 INFO     run_all_etl: STEP 8/16: cwe
+2026-12-27T14:53:02 INFO     run_all_etl: ============================================================
+2026-12-27T14:53:02 INFO     CWELoader: [CWE] ✓ Starting CWE ETL
+2026-12-27T14:53:02 INFO     CWELoader: [CWE] ✓ CWE XML selected: cwec_v5.1.xml
+2026-12-27T14:53:02 INFO     etl.load_cwe: [CWE] Catalog namespace: http://cwe.mitre.org/cwe-8
+2026-12-27T14:53:02 INFO     CWELoader: [CWE] ✓ Weakness nodes: 985 written, 985 created
+2026-12-27T14:53:04 INFO     CWELoader: [CWE] ✓ Consequence: 1282 records written (1282 nodes, 1282 HAS_CONSEQUENCE created, 0 stale nodes pruned)
+2026-12-27T14:53:04 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-modified.json (1/26, 3%)
+2026-12-27T14:53:05 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2002.json (2/26, 7%)
+2026-12-27T14:53:05 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2003.json (3/26, 11%)
+2026-12-27T14:53:05 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2004.json (4/26, 15%)
+2026-12-27T14:53:05 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2005.json (5/26, 19%)
+2026-12-27T14:53:05 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2006.json (6/26, 23%)
+2026-12-27T14:53:06 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2007.json (7/26, 26%)
+2026-12-27T14:53:06 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2008.json (8/26, 30%)
+2026-12-27T14:53:07 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2009.json (9/26, 34%)
+2026-12-27T14:53:08 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2010.json (10/26, 38%)
+2026-12-27T14:53:09 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2011.json (11/26, 42%)
+2026-12-27T14:53:09 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2012.json (12/26, 46%)
+2026-12-27T14:53:10 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2013.json (13/26, 50%)
+2026-12-27T14:53:11 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2014.json (14/26, 53%)
+2026-12-27T14:53:12 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2015.json (15/26, 57%)
+2026-12-27T14:53:13 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2016.json (16/26, 61%)
+2026-12-27T14:53:15 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2017.json (17/26, 65%)
+2026-12-27T14:53:18 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2018.json (18/26, 69%)
+2026-12-27T14:53:21 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2019.json (19/26, 73%)
+2026-12-27T14:53:24 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2020.json (20/26, 76%)
+2026-12-27T14:53:27 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2021.json (21/26, 80%)
+2026-12-27T14:53:32 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2022.json (22/26, 84%)
+2026-12-27T14:53:38 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2023.json (23/26, 88%)
+2026-12-27T14:53:43 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2024.json (24/26, 92%)
+2026-12-27T14:53:50 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2025.json (25/26, 96%)
+2026-12-27T14:53:58 INFO     etl.load_cwe: [CWE] Reading weaknesses from nvdcve-2.0-2026.json (26/26, 100%)
+2026-12-27T14:54:20 INFO     CWELoader: [CWE] ✓ CAUSED_BY: 399447 created, 399447 edge records written with provenance lists (6347 pairs named by two records of a CVE, lists from the newest lastModified), 66507 NVD placeholders skipped, 14577 unmapped CWE refs skipped
+2026-12-27T14:54:20 INFO     CWELoader: [CWE] ✓ 0 (CVE, CWE) pairs appear only in an older record
+2026-12-27T14:54:20 WARNING  CWELoader: [CWE] ⚠ 14577 CAUSED_BY pairs reference 44 CWE ids absent from cwec_v5.1.xml (Categories/Views): CWE-1, CWE-16, CWE-17, CWE-18, CWE-19, CWE-21, CWE-189, CWE-199, CWE-227, CWE-254 ...
+2026-12-27T14:54:20 INFO     CWELoader: [CWE] ✓ Complete: {'nodes_created': 985, 'rels_created': 399447, 'skipped_nvd_ids': 66507, 'skipped_unmapped_cwe': 14577, 'files_processed': 26, 'consequence_records': 1282, 'consequence_nodes_created': 1282, 'has_consequence_created': 1282, 'consequence_nodes_pruned': 0, 'consequence_out_of_vocabulary': 0, 'caused_by_records': 399447, 'superseded_by_newer': 6347, 'pairs_only_in_older': 0}
+2026-12-27T14:54:20 INFO     run_all_etl: [cwe] SUCCESS — stats: {'nodes_created': 985, 'rels_created': 399447, 'skipped_nvd_ids': 66507, 'skipped_unmapped_cwe': 14577, 'files_processed': 26, 'consequence_records': 1282, 'consequence_nodes_created': 1282, 'has_consequence_created': 1282, 'consequence_nodes_pruned': 0, 'consequence_out_of_vocabulary': 0, 'caused_by_records': 399447, 'superseded_by_newer': 6347, 'pairs_only_in_older': 0}
+2026-12-27T14:54:20 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:20 INFO     run_all_etl: STEP 9/16: capec
+2026-12-27T14:54:20 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:20 INFO     CAPECLoader: [CAPEC] ✓ Starting CAPEC ETL
+2026-12-27T14:54:21 INFO     CAPECLoader: [CAPEC] ✓ Complete: 615 AttackPattern nodes, 1212 DEMONSTRATED_BY edges, 533 CHILD_OF edges created (56 deprecated nodes included)
+2026-12-27T14:54:21 INFO     CAPECLoader: [CAPEC] ✓ Consequence: 814 records written (814 nodes, 814 HAS_CONSEQUENCE created, 0 stale nodes pruned)
+2026-12-27T14:54:21 INFO     run_all_etl: [capec] SUCCESS — stats: {'nodes_created': 615, 'rels_created': 2559, 'demonstrated_by_created': 1212, 'child_of_created': 533, 'has_consequence_created': 814, 'deprecated': 56, 'consequence_records': 814, 'consequence_nodes_created': 814, 'consequence_nodes_pruned': 0, 'consequence_out_of_vocabulary': 0}
+2026-12-27T14:54:21 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:21 INFO     run_all_etl: STEP 10/16: attck
+2026-12-27T14:54:21 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:21 INFO     ATTCKLoader: [ATT&CK] ✓ Starting ATT&CK ETL
+2026-12-27T14:54:21 INFO     ATTCKLoader: [ATT&CK] ✓ Tactics: 39 written
+2026-12-27T14:54:22 INFO     ATTCKLoader: [ATT&CK] ✓ Techniques: 383 written
+2026-12-27T14:54:22 INFO     ATTCKLoader: [ATT&CK] ✓ SubTechniques: 552 written
+2026-12-27T14:54:22 INFO     ATTCKLoader: [ATT&CK] ✓ PART_OF: 441 relationships written
+2026-12-27T14:54:22 INFO     ATTCKLoader: [ATT&CK] ✓ SUBTECHNIQUE_OF: 552 relationships written
+2026-12-27T14:54:22 INFO     ATTCKLoader: [ATT&CK] ✓ revoked-by remap: 196 revoked ids with a live successor, 26 deprecated, 1 revoked without successor
+2026-12-27T14:54:22 INFO     ATTCKLoader: [ATT&CK] ✓ IMPLEMENTS remap: 307 CAPEC→ATT&CK citations, 47 remapped via revoked-by, 3 dropped as deprecated, 0 unresolved
+2026-12-27T14:54:22 INFO     ATTCKLoader: [ATT&CK] ✓ IMPLEMENTS: 244 relationships written
+2026-12-27T14:54:22 INFO     ATTCKLoader: [ATT&CK] ✓ Complete: {'nodes_created': 974, 'rels_created': 1237, 'skipped_revoked': 251, 'tactics': 39, 'techniques': 383, 'subtechniques': 552, 'part_of': 441, 'part_of_unresolved_phases': 0, 'implements': 244, 'implements_remapped': 47, 'implements_dropped_deprecated': 3, 'implements_unresolved': 0}
+2026-12-27T14:54:22 INFO     run_all_etl: [attck] SUCCESS — stats: {'nodes_created': 974, 'rels_created': 1237, 'skipped_revoked': 251, 'tactics': 39, 'techniques': 383, 'subtechniques': 552, 'part_of': 441, 'part_of_unresolved_phases': 0, 'implements': 244, 'implements_remapped': 47, 'implements_dropped_deprecated': 3, 'implements_unresolved': 0}
+2026-12-27T14:54:22 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:22 INFO     run_all_etl: STEP 11/16: atlas
+2026-12-27T14:54:22 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:23 INFO     ATLASLoader: [ATLAS] ✓ ATLAS-2026.09.yaml: release 2026.09, {'tactics': 16, 'techniques': 120, 'subtechniques': 88, 'mitigations': 40, 'achieves': 225, 'specializes': 88, 'mitigates': 361, 'attack_reference_rows': 44, 'excluded_tactic_attack_reference': 14, 'excluded_mitigation_attack_reference': 4, 'excluded_case_studies': 73, 'excluded_employs': 665}
+2026-12-27T14:54:24 INFO     ATLASLoader: [ATLAS] ✓ ADAPTED_FROM: 44 attack-reference rows, 44 written, 1 remapped, 0 dropped as deprecated, 0 unresolved []
+2026-12-27T14:54:24 INFO     ATLASLoader: [ATLAS] ✓ Complete: {'nodes_created': 264, 'rels_created': 718, 'release': '2026.09', 'file': 'ATLAS-2026.09.yaml', 'tactics': 16, 'techniques': 120, 'subtechniques': 88, 'mitigations': 40, 'achieves': 225, 'specializes': 88, 'mitigates': 361, 'attack_reference_rows': 44, 'excluded_tactic_attack_reference': 14, 'excluded_mitigation_attack_reference': 4, 'excluded_case_studies': 73, 'excluded_employs': 665, 'stale_AtlasTactic': 0, 'stale_AtlasTechnique': 0, 'stale_AtlasSubTechnique': 0, 'stale_AtlasMitigation': 0, 'adapted_from_rows': 44, 'adapted_from_written': 44, 'adapted_from_remapped': 1, 'adapted_from_dropped_deprecated': 0, 'adapted_from_unresolved': 0, 'adapted_from_unresolved_ids': []}
+2026-12-27T14:54:24 INFO     run_all_etl: [atlas] SUCCESS — stats: {'nodes_created': 264, 'rels_created': 718, 'release': '2026.09', 'file': 'ATLAS-2026.09.yaml', 'tactics': 16, 'techniques': 120, 'subtechniques': 88, 'mitigations': 40, 'achieves': 225, 'specializes': 88, 'mitigates': 361, 'attack_reference_rows': 44, 'excluded_tactic_attack_reference': 14, 'excluded_mitigation_attack_reference': 4, 'excluded_case_studies': 73, 'excluded_employs': 665, 'stale_AtlasTactic': 0, 'stale_AtlasTechnique': 0, 'stale_AtlasSubTechnique': 0, 'stale_AtlasMitigation': 0, 'adapted_from_rows': 44, 'adapted_from_written': 44, 'adapted_from_remapped': 1, 'adapted_from_dropped_deprecated': 0, 'adapted_from_unresolved': 0, 'adapted_from_unresolved_ids': []}
+2026-12-27T14:54:24 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:24 INFO     run_all_etl: STEP 12/16: d3fend
+2026-12-27T14:54:24 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:24 INFO     D3FENDLoader: [D3FEND] ✓ Starting D3FEND ETL
+2026-12-27T14:54:24 INFO     D3FENDLoader: [D3FEND] ✓ ID lookup built: 493 fragment→id mappings
+2026-12-27T14:54:25 INFO     D3FENDLoader: [D3FEND] ✓ MITIGATED_BY remap: 3109 (ATT&CK, D3FEND) pairs, 88 remapped via revoked-by, 11 dropped as deprecated, 0 unresolved
+2026-12-27T14:54:25 INFO     D3FENDLoader: [D3FEND] ✓ DefensiveTechnique: 145 nodes written
+2026-12-27T14:54:25 INFO     D3FENDLoader: [D3FEND] ✓ MITIGATED_BY: 3087 sent, 3087 created
+2026-12-27T14:54:25 INFO     D3FENDLoader: [D3FEND] ✓ Complete: {'nodes_created': 145, 'rels_created': 3087, 'id_fallbacks': 0, 'mitigated_by': 3087, 'mitigated_by_remapped': 88, 'mitigated_by_dropped_deprecated': 11, 'mitigated_by_unresolved': 0}
+2026-12-27T14:54:25 INFO     run_all_etl: [d3fend] SUCCESS — stats: {'nodes_created': 145, 'rels_created': 3087, 'id_fallbacks': 0, 'mitigated_by': 3087, 'mitigated_by_remapped': 88, 'mitigated_by_dropped_deprecated': 11, 'mitigated_by_unresolved': 0}
+2026-12-27T14:54:25 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:25 INFO     run_all_etl: STEP 13/16: car
+2026-12-27T14:54:25 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:25 INFO     CARLoader: [CAR] ✓ Starting CAR ETL
+2026-12-27T14:54:26 INFO     CARLoader: [CAR] ✓ DETECTED_BY remap: 13 remapped via revoked-by, 0 dropped (deprecated or unresolved id)
+2026-12-27T14:54:26 INFO     CARLoader: [CAR] ✓ DetectionAnalytic: 102 nodes written
+2026-12-27T14:54:26 INFO     CARLoader: [CAR] ✓ DETECTED_BY: 286 sent, 286 created
+2026-12-27T14:54:26 INFO     CARLoader: [CAR] ✓ Complete: {'nodes_created': 102, 'rels_created': 286, 'files_loaded': 102, 'detected_by_remapped': 13, 'detected_by_dropped': 0}
+2026-12-27T14:54:26 INFO     run_all_etl: [car] SUCCESS — stats: {'nodes_created': 102, 'rels_created': 286, 'files_loaded': 102, 'detected_by_remapped': 13, 'detected_by_dropped': 0}
+2026-12-27T14:54:26 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:26 INFO     run_all_etl: STEP 14/16: shield
+2026-12-27T14:54:26 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:26 INFO     SHIELDLoader: [SHIELD] ✓ Starting SHIELD ETL
+2026-12-27T14:54:26 INFO     SHIELDLoader: [SHIELD] ✓ COUNTERED_BY remap: 4 remapped via revoked-by, 2 dropped (deprecated or unresolved id)
+2026-12-27T14:54:26 INFO     SHIELDLoader: [SHIELD] ✓ DeceptionTechnique: 33 nodes written
+2026-12-27T14:54:26 INFO     SHIELDLoader: [SHIELD] ✓ COUNTERED_BY: 259 sent, 259 created
+2026-12-27T14:54:26 INFO     SHIELDLoader: [SHIELD] ✓ Complete: {'nodes_created': 33, 'rels_created': 259, 'countered_by_remapped': 4, 'countered_by_dropped': 2}
+2026-12-27T14:54:26 INFO     run_all_etl: [shield] SUCCESS — stats: {'nodes_created': 33, 'rels_created': 259, 'countered_by_remapped': 4, 'countered_by_dropped': 2}
+2026-12-27T14:54:26 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:26 INFO     run_all_etl: STEP 15/16: engage
+2026-12-27T14:54:26 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:26 INFO     ENGAGELoader: [ENGAGE] ✓ Starting ENGAGE ETL
+2026-12-27T14:54:27 INFO     ENGAGELoader: [ENGAGE] ✓ DISRUPTS remap: 3 remapped via revoked-by, 0 dropped (deprecated or unresolved id)
+2026-12-27T14:54:27 INFO     ENGAGELoader: [ENGAGE] ✓ EngagementConcept nodes: 31 activities, 9 approaches, 5 goals
+2026-12-27T14:54:27 INFO     ENGAGELoader: [ENGAGE] ✓ DISRUPTS: 596 sent, 596 created (23 EAC activities)
+2026-12-27T14:54:27 INFO     ENGAGELoader: [ENGAGE] ✓ Complete: {'nodes_created': 45, 'rels_created': 596, 'activities': 31, 'approaches': 9, 'goals': 5, 'disrupts_remapped': 3, 'disrupts_dropped': 0}
+2026-12-27T14:54:27 INFO     run_all_etl: [engage] SUCCESS — stats: {'nodes_created': 45, 'rels_created': 596, 'activities': 31, 'approaches': 9, 'goals': 5, 'disrupts_remapped': 3, 'disrupts_dropped': 0}
+2026-12-27T14:54:27 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:27 INFO     run_all_etl: STEP 16/16: build_metadata
+2026-12-27T14:54:27 INFO     run_all_etl: ============================================================
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CPE=2026-12-24T23:50:01Z..2026-12-26T23:42:15Z
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CVE=2026-10-21T03:05:24Z..2026-12-27T06:00:03Z
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CVSS=2026-10-21T03:05:24Z..2026-12-27T06:00:03Z
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CWE=5.1
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CAPEC=3.9
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] ATTCK=download:2026-12-27;modified-max:2026-12-23
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] D3FEND=1.3.0
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CAR=download:2026-12-27
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] SHIELD=download:2026-12-27
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] ENGAGE=download:2026-12-27
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] KEV=2026.12.23
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] EPSS=2026-12-26;model:v2026.06.15
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] ATLAS=2026.09
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] ATTCK.implements_dropped_deprecated=3
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] ATTCK.implements_unresolved=0
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] ATTCK.skipped_revoked=251
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CAR.detected_by_dropped=0
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CVSS.entries_not_selected=84063
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CWE.caused_by_not_a_weakness=14517
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] CWE.caused_by_placeholder=66493
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] D3FEND.mitigated_by_dropped_deprecated=11
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] D3FEND.mitigated_by_unresolved=0
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] ENGAGE.disrupts_dropped=0
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] EPSS.dropped_no_vulnerability=8
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] KEV.dropped_no_vulnerability=0
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] SHIELD.countered_by_dropped=2
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] SSVC.dropped_no_vulnerability=0
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] SSVC.dropped_non_adp=499
+2026-12-27T14:54:28 INFO     etl.build_metadata: [BuildMetadata] SSVC.duplicates_collapsed=0
+2026-12-27T14:54:28 INFO     run_all_etl: [build_metadata] SUCCESS — stats: {'specVersion': '1.3.0', 'pipelineCommit': '3ec5b54ef6eaebfc2b2cec809b95a8ce44616552', 'snapshots': 13, 'missing': [], 'loadCounters': 16}
+2026-12-27T14:54:28 INFO     run_all_etl: Pipeline complete — all steps succeeded.
