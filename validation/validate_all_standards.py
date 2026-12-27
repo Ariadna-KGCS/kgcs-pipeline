@@ -27,6 +27,10 @@ one BuildMetadata node (run_all_etl.py step build_metadata).
 Q7 and any pre-release validation run WITHOUT --partial-load; the flag
 exists only for development and partial loads.
 
+With one node, its loadCounters must hold exactly the names of
+build_metadata.LOAD_COUNTERS (load_counters_complete); with --partial-load a
+difference is a WARNING.
+
 Requires:
     pip install pyshacl   (for SHACL validation)
     Neo4j credentials in env for --post-load
@@ -36,6 +40,7 @@ import argparse
 import logging
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -44,6 +49,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from etl.bridge_provenance import DECLARERS, RULES  # noqa: E402
+from etl.build_metadata import LOAD_COUNTERS  # noqa: E402
 from etl.consequences import CAPEC_IMPACTS, CWE_IMPACTS, LIKELIHOODS, SCOPES  # noqa: E402
 
 logger = logging.getLogger("validate_all_standards")
@@ -459,6 +465,8 @@ _POST_LOAD_CHECKS: List[Tuple[str, str, str]] = [
 ]
 
 _BUILD_METADATA_COUNT = "MATCH (b:BuildMetadata) RETURN count(b) AS n"
+# coalesce: read_one returns None only when the query errors
+_LOAD_COUNTERS_QUERY = "MATCH (b:BuildMetadata) RETURN coalesce(b.loadCounters, [])"
 
 
 # ---------------------------------------------------------------------------
@@ -600,6 +608,32 @@ def _check_build_metadata(writer, partial_load: bool) -> Tuple[bool, List[str], 
     ], []
 
 
+def _check_load_counters(writer, partial_load: bool) -> Tuple[bool, List[str], List[str]]:
+    """load_counters_complete, for a graph with one BuildMetadata node.
+
+    A load resumed with --step can leave counters out, which no other check of
+    the graph alone would show.
+
+    Returns (passed, [failure_messages], [warning_messages]).
+    """
+    name = "load_counters_complete"
+    values = writer.read_one(_LOAD_COUNTERS_QUERY)
+    if values is None:
+        return False, [f"FAIL [{name}]: query errored, nothing was checked"], []
+    names = Counter(value.split("=", 1)[0] for value in values)
+    problems = [f"{kind} {', '.join(found)}" for kind, found in (
+        ("missing", [n for n in LOAD_COUNTERS if n not in names]),
+        ("unknown", sorted(set(names) - set(LOAD_COUNTERS))),
+        ("repeated", sorted(n for n, times in names.items() if times > 1)),
+    ) if found]
+    if not problems:
+        return True, [], []
+    message = f"[{name}]: BuildMetadata.loadCounters: {'; '.join(problems)}"
+    if partial_load:
+        return True, [], [f"WARN {message} (accepted because --partial-load was given)"]
+    return False, [f"FAIL {message} (docs/fresh-load.md, after a failed step)"], []
+
+
 def _run_post_load_checks(partial_load: bool = False) -> Tuple[bool, List[str]]:
     """Run all Cypher post-load integrity checks.
 
@@ -652,8 +686,19 @@ def _run_post_load_checks(partial_load: bool = False) -> Tuple[bool, List[str]]:
             for msg in msgs:
                 logger.error(msg)
             failures.extend(msgs)
-            if ok and not warnings:
+            if ok and not warnings:     # exactly one node
                 logger.info("PASS [build_metadata_singleton]: exactly one BuildMetadata node")
+                ok, msgs, warnings = _check_load_counters(writer, partial_load)
+                for msg in warnings:
+                    logger.warning(msg)
+                for msg in msgs:
+                    logger.error(msg)
+                failures.extend(msgs)
+                if ok and not warnings:
+                    logger.info(
+                        f"PASS [load_counters_complete]: the {len(LOAD_COUNTERS)} "
+                        "load counters"
+                    )
     except Exception as exc:
         failures.append(f"Neo4j connection error: {exc}")
 

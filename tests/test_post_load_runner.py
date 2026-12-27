@@ -9,9 +9,11 @@ import sys
 import pytest
 
 import etl
+from etl.build_metadata import LOAD_COUNTERS
 from etl.init_constraints import UNIQUE_CONSTRAINTS
 from validation.validate_all_standards import (
-    _BUILD_METADATA_COUNT, _POST_LOAD_CHECKS, _run_post_load_checks, main,
+    _BUILD_METADATA_COUNT, _LOAD_COUNTERS_QUERY, _POST_LOAD_CHECKS,
+    _run_post_load_checks, main,
 )
 
 CHECK_QUERIES = {name: cypher for name, cypher, *_ in _POST_LOAD_CHECKS}
@@ -33,6 +35,8 @@ class _Writer:
             return None
         if "SHOW CONSTRAINTS" in cypher:
             return [list(pair) for pair in UNIQUE_CONSTRAINTS]
+        if cypher == _LOAD_COUNTERS_QUERY:
+            return [f"{name}=0" for name in LOAD_COUNTERS]
         return 1 if cypher == _BUILD_METADATA_COUNT else 0
 
 
@@ -66,6 +70,7 @@ def test_a_check_whose_query_errors_fails_the_run(writer, name):
 @pytest.mark.parametrize("marker, name", [
     ("SHOW CONSTRAINTS", "constraints_present"),
     (_BUILD_METADATA_COUNT, "build_metadata_singleton"),
+    (_LOAD_COUNTERS_QUERY, "load_counters_complete"),
 ])
 @pytest.mark.parametrize("partial", [False, True])
 def test_the_other_checks_fail_on_an_errored_query_too(writer, marker, name, partial):

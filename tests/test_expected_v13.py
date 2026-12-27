@@ -99,9 +99,28 @@ def test_cli_writes_json_and_exits_1_on_a_difference(
     v13_raw, tmp_path, monkeypatch, got, code
 ):
     out = tmp_path / "expected-v13.json"
+    monkeypatch.setattr(ev, "check_neo4j", lambda: None)
     monkeypatch.setattr(ev, "read_neo4j", lambda: got)
     monkeypatch.setattr(sys, "argv", [
         "expected_v13_deltas", "--raw-data-dir", str(v13_raw),
         "--json", str(out), "--compare-neo4j"])
     assert ev.main() == code
     assert json.loads(out.read_text(encoding="utf-8")) == V13_EXPECTED
+
+
+@pytest.mark.parametrize("variable", ["NEO4J_URI", "NEO4J_USER", "NEO4J_PASSWORD"])
+def test_cli_checks_the_connection_before_reading_the_files(
+    tmp_path, monkeypatch, capsys, variable
+):
+    """The NVD files take minutes: a missing variable must not wait for them."""
+    for name in ("NEO4J_URI", "NEO4J_USER", "NEO4J_PASSWORD"):
+        monkeypatch.setenv(name, "bolt://127.0.0.1:1" if name == "NEO4J_URI" else "x")
+    monkeypatch.delenv(variable)
+    computed = []
+    monkeypatch.setattr(ev, "compute", lambda raw: computed.append(raw))
+    monkeypatch.setattr(sys, "argv", [
+        "expected_v13_deltas", "--raw-data-dir", str(tmp_path), "--compare-neo4j"])
+
+    assert ev.main() == 1
+    assert computed == []
+    assert variable in capsys.readouterr().out

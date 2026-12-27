@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from etl.build_metadata import _CYPHER_BUILD_METADATA, write_load_counters
+from etl.build_metadata import LOAD_COUNTERS, _CYPHER_BUILD_METADATA, write_load_counters
 from etl.load_attck import _CYPHER_IMPLEMENTS
 from etl.load_car import _CYPHER_DETECTED_BY
 from etl.load_cve import _CYPHER_REFERENCE, _CYPHER_REFERENCES_REL, _CYPHER_VULNERABILITY
@@ -20,7 +20,9 @@ from etl.load_engage import _CYPHER_DISRUPTS
 from etl.load_shield import _CYPHER_COUNTERED_BY
 from validation.extract_neo4j_stats import NODE_LABELS, REL_TYPES, collect_stats
 from validation.shacl_export_v13 import from_neo4j, main, shapes_graph, validate_export
-from validation.validate_all_standards import _POST_LOAD_CHECKS, _run_post_load_checks
+from validation.validate_all_standards import (
+    _POST_LOAD_CHECKS, _check_load_counters, _run_post_load_checks,
+)
 
 SHAPES = Path(__file__).resolve().parents[2] / "spec" / "shapes"
 
@@ -91,7 +93,7 @@ def graph(scratch_writer):
         "specVersion": "1.3.0", "buildTimestamp": "2026-12-27T10:00:00Z",
         "pipelineCommit": "0123456789abcdef", "sourceSnapshots": ["CWE=5.0"]})
     assert result["success"], result["errors"]
-    assert write_load_counters(w, {"CAR.detected_by_dropped": 0})["success"]
+    assert write_load_counters(w, {name: 0 for name in LOAD_COUNTERS})["success"]
     return w
 
 
@@ -171,6 +173,44 @@ def test_a_value_outside_the_vocabulary_is_counted_on_every_bridge(graph, edge, 
 
 
 # ---------------------------------------------------------------------------
+# The load counters of the BuildMetadata node
+# ---------------------------------------------------------------------------
+
+def test_the_node_with_every_counter_passes(graph):
+    assert _check_load_counters(graph, False) == (True, [], [])
+
+
+@pytest.mark.parametrize("change, named", [
+    ("REMOVE b.loadCounters", LOAD_COUNTERS[0]),
+    ("SET b.loadCounters = b.loadCounters[1..]", "missing"),
+    ("SET b.loadCounters = b.loadCounters + ['CAR.invented=1']", "CAR.invented"),
+    ("SET b.loadCounters = b.loadCounters + [b.loadCounters[0]]", "repeated"),
+])
+@pytest.mark.parametrize("partial", [False, True])
+def test_a_node_without_exactly_the_sixteen_counters(graph, change, named, partial):
+    _write(graph, f"MATCH (b:BuildMetadata) {change}")
+
+    passed, failures, warnings = _check_load_counters(graph, partial)
+
+    assert passed is partial
+    (message,) = warnings if partial else failures
+    assert "[load_counters_complete]" in message and named in message
+
+
+def test_the_runner_reports_a_missing_counter(graph, caplog):
+    _write(graph, "MATCH (b:BuildMetadata) "
+                  "SET b.loadCounters = ['CAR.detected_by_dropped=0']")
+
+    _, failures = _run_post_load_checks()
+    assert any("[load_counters_complete]" in f for f in failures)
+
+    _, failures = _run_post_load_checks(partial_load=True)
+    assert not any("[load_counters_complete]" in f for f in failures)
+    assert any("[load_counters_complete]" in r.getMessage() and r.levelname == "WARNING"
+               for r in caplog.records)
+
+
+# ---------------------------------------------------------------------------
 # Coverage of the count lists
 # ---------------------------------------------------------------------------
 
@@ -228,7 +268,7 @@ def test_the_export_of_the_conforming_graph_conforms(graph, shapes):
         ("COUNTERED_BY", "T1059", "DTE0001"),
         ("DISRUPTS", "EAC0001", "T1059"),
     }
-    assert build["loadCounters"] == ["CAR.detected_by_dropped=0"]
+    assert sorted(build["loadCounters"]) == sorted(f"{n}=0" for n in LOAD_COUNTERS)
     conforms, messages = validate_export(vulns, bridges, build, shapes)
     assert conforms, messages
     assert messages == []

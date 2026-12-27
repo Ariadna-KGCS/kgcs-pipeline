@@ -21,6 +21,9 @@ A missing input, or any error an etl module logs, fails the run: a figure
 computed from part of the inputs would agree with a graph loaded from the same
 part.
 
+With --compare-neo4j the connection is checked first: reading the NVD files
+takes minutes.
+
 Usage (from the repo root):
     python validation/expected_v13_deltas.py --raw-data-dir <raw> --json out.json
     $env:NEO4J_DATABASE='kgcs-q-smoke'; python validation/expected_v13_deltas.py --raw-data-dir <raw> --compare-neo4j
@@ -391,6 +394,18 @@ def observed(writer) -> Dict:
     }
 
 
+def check_neo4j() -> None:
+    """Raise unless the connection variables are set and the database answers."""
+    from etl import Neo4jWriter
+
+    missing = [name for name in ("NEO4J_URI", "NEO4J_USER", "NEO4J_PASSWORD")
+               if not os.environ.get(name)]
+    if missing:
+        raise RuntimeError(f"environment variable not set: {', '.join(missing)}")
+    with Neo4jWriter() as writer:
+        writer.read_rows("RETURN 1 AS n")
+
+
 def read_neo4j() -> Dict:
     from etl import Neo4jWriter
 
@@ -432,6 +447,13 @@ def main() -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+
+    if args.compare_neo4j:
+        try:
+            check_neo4j()
+        except Exception as exc:
+            print(f"Cannot compare, Neo4j not readable: {exc}")
+            return 1
 
     result = compute(Path(args.raw_data_dir))
     if args.json:
