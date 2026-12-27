@@ -45,7 +45,8 @@ Undergoing Analysis 678.
 
 **F3 — `ATTCK.skipped_revoked` counts more than its name says.** It is 579: every
 revoked or deprecated STIX object of the three bundles, of any type. Counting
-only tactics and techniques gives about 251. Which one to publish is open.
+only tactics and attack patterns gives 251 (249 techniques and sub-techniques, 2
+tactics). Which one to publish is open.
 
 **F4 — `SSVC.duplicates_collapsed` is 0 while the SSVC step reports 6,536.** The
 counter counts repeated entries inside the record used for each CVE; the step
