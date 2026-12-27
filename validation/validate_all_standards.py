@@ -27,6 +27,10 @@ one BuildMetadata node (run_all_etl.py step build_metadata).
 Q7 and any pre-release validation run WITHOUT --partial-load; the flag
 exists only for development and partial loads.
 
+With one node, its loadCounters must hold exactly the names of
+build_metadata.LOAD_COUNTERS (load_counters_complete); with --partial-load a
+difference is a WARNING.
+
 Requires:
     pip install pyshacl   (for SHACL validation)
     Neo4j credentials in env for --post-load
@@ -36,6 +40,7 @@ import argparse
 import logging
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
@@ -43,6 +48,8 @@ _REPO = Path(__file__).resolve().parent.parent
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
+from etl.bridge_provenance import DECLARERS, RULES  # noqa: E402
+from etl.build_metadata import LOAD_COUNTERS  # noqa: E402
 from etl.consequences import CAPEC_IMPACTS, CWE_IMPACTS, LIKELIHOODS, SCOPES  # noqa: E402
 
 logger = logging.getLogger("validate_all_standards")
@@ -69,10 +76,50 @@ _CORE_SHAPE = "spec/shapes/core.shacl.ttl"
 _STANDARD_NAMES = list(_STANDARD_SHAPE_MAP.keys())
 
 # ---------------------------------------------------------------------------
+# Spec 1.3.0 vocabularies (tests/test_validate_v13.py keeps them equal to the
+# sh:in lists of the pinned shapes)
+# ---------------------------------------------------------------------------
+
+# cve.shacl.ttl v1.3, cve:vulnStatus
+_VULN_STATUSES: Tuple[str, ...] = (
+    "Received", "Awaiting Analysis", "Undergoing Analysis", "Analyzed",
+    "Modified", "Deferred", "Rejected",
+)
+# cwe.shacl.ttl v1.3, cwe:WeaknessShape, by graph property
+_WEAKNESS_VOCABULARIES: Dict[str, Tuple[str, ...]] = {
+    "abstraction": ("Pillar", "Class", "Base", "Variant", "Compound"),
+    "mappingUsage": ("Allowed", "Allowed-with-Review", "Discouraged", "Prohibited"),
+    "mappingReasons": (
+        "Abstraction", "Category", "View", "Deprecated", "Potential Deprecation",
+        "Frequent Misuse", "Frequent Misinterpretation", "Multiple Use", "CWE Overlap",
+        "Acceptable-Use", "Potential Major Changes", "Other", "Frequently-Resultant",
+        "Grouping",
+    ),
+    "structure": ("Simple", "Chain", "Composite"),
+    "status": ("Deprecated", "Draft", "Incomplete", "Obsolete", "Stable", "Usable"),
+    "likelihoodOfExploit": ("High", "Medium", "Low", "Unknown"),
+    "functionalAreas": (
+        "Authentication", "Authorization", "Code Libraries", "Counters", "Cryptography",
+        "Error Handling", "Interprocess Communication", "File Processing", "Logging",
+        "Memory Management", "Networking", "Number Processing", "Program Invocation",
+        "Protection Mechanism", "Session Management", "Signals", "String Processing",
+        "Not Functional-Area-Specific", "Power", "Clock",
+    ),
+    "affectedResources": ("CPU", "File or Directory", "Memory", "System Process", "Other"),
+    "modesOfIntroduction": (
+        "Policy", "Requirements", "Architecture and Design", "Implementation",
+        "Build and Compilation", "Testing", "Documentation", "Bundling", "Distribution",
+        "Installation", "System Configuration", "Operation", "Patching and Maintenance",
+        "Porting", "Integration", "Manufacturing", "Decommissioning and End-of-Life",
+    ),
+    "ordinalities": ("Primary", "Resultant", "Indirect"),
+}
+
+# ---------------------------------------------------------------------------
 # Post-load Cypher checks
 # ---------------------------------------------------------------------------
 # Each tuple: (label, cypher, description[, params])
-# A check PASSES if COUNT returns 0.
+# A check PASSES if COUNT returns 0; a query that errors FAILS it.
 
 
 _POST_LOAD_CHECKS: List[Tuple[str, str, str]] = [
@@ -352,9 +399,74 @@ _POST_LOAD_CHECKS: List[Tuple[str, str, str]] = [
         "MATCH (m:AtlasMitigation) WHERE NOT (m)-[:MITIGATES]->() RETURN count(m) AS n",
         "Every AtlasMitigation MITIGATES at least one ATLAS technique",
     ),
+    # --- spec 1.3.0: CVE status and description (cve.shacl.ttl v1.3) ---
+    (
+        "vuln_status_present_and_known",
+        "MATCH (v:Vulnerability) "
+        "WHERE v.vulnStatus IS NULL OR NOT v.vulnStatus IN $statuses "
+        "RETURN count(v) AS n",
+        "Every Vulnerability has a vulnStatus of the NVD status vocabulary",
+        {"statuses": list(_VULN_STATUSES)},
+    ),
+    (
+        "vuln_description_present",
+        "MATCH (v:Vulnerability) WHERE v.description IS NULL RETURN count(v) AS n",
+        "Every Vulnerability has a description (the NVD 'en' text)",
+    ),
+    (
+        "isolated_vulnerabilities_are_rejected",
+        "MATCH (v:Vulnerability) "
+        "WHERE NOT (v)--() AND coalesce(v.vulnStatus, '') <> 'Rejected' "
+        "RETURN count(v) AS n",
+        "A Vulnerability with no edge at all is a Rejected record",
+    ),
+    # --- spec 1.3.0: provenance of the five bridges (ADR-0009) ---
+    (
+        "bridge_provenance_aligned",
+        "MATCH ()-[r:IMPLEMENTS|MITIGATED_BY|DETECTED_BY|COUNTERED_BY|DISRUPTS]->() "
+        "WHERE r.ruleIds IS NULL OR r.citedIds IS NULL OR r.declaredBy IS NULL "
+        "   OR size(r.ruleIds) = 0 OR size(r.ruleIds) <> size(r.citedIds) "
+        "   OR size(r.ruleIds) <> size(r.declaredBy) "
+        "RETURN count(r) AS n",
+        "Every bridge edge has non-empty, index-aligned ruleIds / citedIds / declaredBy",
+    ),
+    (
+        "bridge_provenance_vocabulary",
+        "MATCH ()-[r:IMPLEMENTS|MITIGATED_BY|DETECTED_BY|COUNTERED_BY|DISRUPTS]->() "
+        "WHERE any(x IN coalesce(r.ruleIds, []) WHERE NOT x IN $rules) "
+        "   OR any(d IN coalesce(r.declaredBy, []) WHERE NOT d IN $declarers) "
+        "RETURN count(r) AS n",
+        "Bridge ruleIds / declaredBy within the ADR-0009 vocabularies",
+        {"rules": list(RULES), "declarers": list(DECLARERS)},
+    ),
+    # --- spec 1.3.0: Weakness enumerations (cwe.shacl.ttl v1.3) ---
+    # abstraction is required and weakness_required_enrichment does not read it,
+    # so a missing one is counted here.
+    (
+        "weakness_vocabulary",
+        "MATCH (w:Weakness) "
+        "WHERE w.abstraction IS NULL OR NOT w.abstraction IN $abstraction "
+        "   OR (w.mappingUsage IS NOT NULL AND NOT w.mappingUsage IN $mappingUsage) "
+        "   OR any(x IN coalesce(w.mappingReasons, []) WHERE NOT x IN $mappingReasons) "
+        "   OR (w.structure IS NOT NULL AND NOT w.structure IN $structure) "
+        "   OR (w.status IS NOT NULL AND NOT w.status IN $status) "
+        "   OR (w.likelihoodOfExploit IS NOT NULL "
+        "       AND NOT w.likelihoodOfExploit IN $likelihoodOfExploit) "
+        "   OR any(x IN coalesce(w.functionalAreas, []) WHERE NOT x IN $functionalAreas) "
+        "   OR any(x IN coalesce(w.affectedResources, []) "
+        "          WHERE NOT x IN $affectedResources) "
+        "   OR any(x IN coalesce(w.modesOfIntroduction, []) "
+        "          WHERE NOT x IN $modesOfIntroduction) "
+        "   OR any(x IN coalesce(w.ordinalities, []) WHERE NOT x IN $ordinalities) "
+        "RETURN count(w) AS n",
+        "Weakness enumerated properties within the CWE vocabularies",
+        {name: list(values) for name, values in _WEAKNESS_VOCABULARIES.items()},
+    ),
 ]
 
 _BUILD_METADATA_COUNT = "MATCH (b:BuildMetadata) RETURN count(b) AS n"
+# coalesce: read_one returns None only when the query errors
+_LOAD_COUNTERS_QUERY = "MATCH (b:BuildMetadata) RETURN coalesce(b.loadCounters, [])"
 
 
 # ---------------------------------------------------------------------------
@@ -445,7 +557,7 @@ def _check_constraints_present(writer) -> Tuple[bool, List[str]]:
     )
     if pairs is None:
         return False, [
-            "FAIL [constraints_present]: SHOW CONSTRAINTS returned no result"
+            "FAIL [constraints_present]: query errored (SHOW CONSTRAINTS returned no result)"
         ]
 
     present = {(label, prop) for label, prop in pairs}
@@ -475,7 +587,7 @@ def _check_build_metadata(writer, partial_load: bool) -> Tuple[bool, List[str], 
     name = "build_metadata_singleton"
     count = writer.read_one(_BUILD_METADATA_COUNT)
     if count is None:
-        return False, [f"FAIL [{name}]: BuildMetadata count query returned no result"], []
+        return False, [f"FAIL [{name}]: query errored (BuildMetadata count)"], []
     if count == 1:
         return True, [], []
     if count > 1:
@@ -494,6 +606,32 @@ def _check_build_metadata(writer, partial_load: bool) -> Tuple[bool, List[str], 
         f"by a pipeline older than spec 1.1, or it is a partial load (--step; "
         f"validate those with --partial-load)"
     ], []
+
+
+def _check_load_counters(writer, partial_load: bool) -> Tuple[bool, List[str], List[str]]:
+    """load_counters_complete, for a graph with one BuildMetadata node.
+
+    A load resumed with --step can leave counters out, which no other check of
+    the graph alone would show.
+
+    Returns (passed, [failure_messages], [warning_messages]).
+    """
+    name = "load_counters_complete"
+    values = writer.read_one(_LOAD_COUNTERS_QUERY)
+    if values is None:
+        return False, [f"FAIL [{name}]: query errored, nothing was checked"], []
+    names = Counter(value.split("=", 1)[0] for value in values)
+    problems = [f"{kind} {', '.join(found)}" for kind, found in (
+        ("missing", [n for n in LOAD_COUNTERS if n not in names]),
+        ("unknown", sorted(set(names) - set(LOAD_COUNTERS))),
+        ("repeated", sorted(n for n, times in names.items() if times > 1)),
+    ) if found]
+    if not problems:
+        return True, [], []
+    message = f"[{name}]: BuildMetadata.loadCounters: {'; '.join(problems)}"
+    if partial_load:
+        return True, [], [f"WARN {message} (accepted because --partial-load was given)"]
+    return False, [f"FAIL {message} (docs/fresh-load.md, after a failed step)"], []
 
 
 def _run_post_load_checks(partial_load: bool = False) -> Tuple[bool, List[str]]:
@@ -526,10 +664,14 @@ def _run_post_load_checks(partial_load: bool = False) -> Tuple[bool, List[str]]:
             ):
                 logger.info(f"[{idx}/{total}] {check_name}: running ...")
                 count = writer.read_one(cypher, params[0] if params else None)
-                if count is None:
-                    logger.warning(f"[{check_name}] Query returned None — skipping")
-                    continue
-                if count != 0:
+                if count is None:   # not checked is not passed
+                    msg = (
+                        f"FAIL [{check_name}]: {description} — "
+                        f"query errored, nothing was checked"
+                    )
+                    logger.error(msg)
+                    failures.append(msg)
+                elif count != 0:
                     msg = (
                         f"FAIL [{check_name}]: {description} — "
                         f"found {count} violation(s)"
@@ -544,8 +686,19 @@ def _run_post_load_checks(partial_load: bool = False) -> Tuple[bool, List[str]]:
             for msg in msgs:
                 logger.error(msg)
             failures.extend(msgs)
-            if ok and not warnings:
+            if ok and not warnings:     # exactly one node
                 logger.info("PASS [build_metadata_singleton]: exactly one BuildMetadata node")
+                ok, msgs, warnings = _check_load_counters(writer, partial_load)
+                for msg in warnings:
+                    logger.warning(msg)
+                for msg in msgs:
+                    logger.error(msg)
+                failures.extend(msgs)
+                if ok and not warnings:
+                    logger.info(
+                        f"PASS [load_counters_complete]: the {len(LOAD_COUNTERS)} "
+                        "load counters"
+                    )
     except Exception as exc:
         failures.append(f"Neo4j connection error: {exc}")
 

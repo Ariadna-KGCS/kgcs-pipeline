@@ -1,6 +1,22 @@
 """Focused tests for CVE ETL applicability behavior."""
 
-from etl.load_cve import _build_affects_projection, _build_applicability_records
+from etl.load_cve import (
+    _build_affects_projection,
+    _build_applicability_records,
+    _vulnerability_record,
+)
+
+
+def test_record_keeps_status_and_full_english_description():
+    long = "x" * 5000
+    rec = _vulnerability_record({"id": "CVE-2026-0001", "vulnStatus": "Analyzed",
+        "descriptions": [{"lang": "es", "value": "hola"}, {"lang": "en", "value": long}]})
+    assert (rec["vulnStatus"], rec["description"]) == ("Analyzed", long)
+
+
+def test_record_without_status_or_description_is_none():
+    rec = _vulnerability_record({"id": "CVE-2026-0002"})
+    assert rec["vulnStatus"] is None and rec["description"] is None
 
 
 def test_build_affects_projection_real_cve_2025_37773_or_projection():

@@ -172,7 +172,10 @@ class KEVLoader(AbstractETL):
             "loaded":          len(rows),
             "dropped_no_vulnerability": len(dropped),
         }
-        result = {"success": r["success"], "errors": r.get("errors", []), "stats": stats}
+        result = {
+            "success": r["success"], "errors": r.get("errors", []), "stats": stats,
+            "counters": {"KEV.dropped_no_vulnerability": len(dropped)},
+        }
         if result["success"]:
             self.log_success(f"Complete: {stats}")
         else:

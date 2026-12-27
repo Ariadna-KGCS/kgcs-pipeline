@@ -130,7 +130,10 @@ def _parse_cpe_uri(cpe_name: str) -> Dict[str, str]:
 
 
 def _iter_cpe_records(path: Path) -> Generator[Dict, None, None]:
-    """Yield one platform dict per CPE product entry in a chunk file."""
+    """Yield one platform dict per CPE product entry in a chunk file.
+
+    Like the other readers here, raises if the file cannot be read or parsed.
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -150,6 +153,7 @@ def _iter_cpe_records(path: Path) -> Generator[Dict, None, None]:
             }
     except Exception as exc:
         logger.error(f"[CPE] Failed reading {path}: {exc}")
+        raise
 
 
 def _iter_cpematch_node_records(path: Path) -> Generator[Dict, None, None]:
@@ -176,6 +180,7 @@ def _iter_cpematch_node_records(path: Path) -> Generator[Dict, None, None]:
             }
     except Exception as exc:
         logger.error(f"[CPE] Failed reading {path}: {exc}")
+        raise
 
 
 def _iter_cpematch_rel_records(path: Path) -> Generator[Dict, None, None]:
@@ -197,6 +202,7 @@ def _iter_cpematch_rel_records(path: Path) -> Generator[Dict, None, None]:
                     }
     except Exception as exc:
         logger.error(f"[CPE] Failed reading {path}: {exc}")
+        raise
 
 
 class CPELoader(AbstractETL):

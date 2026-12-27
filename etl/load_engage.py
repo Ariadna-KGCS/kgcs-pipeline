@@ -24,6 +24,13 @@ DISRUPTS restriction:
 Schema probe:
   attack_mapping.json top-level keys are verified to match T#### pattern
   before processing begins. Unexpected schema → abort with diagnostic.
+
+Revoked targets and provenance (spec 1.3.0, engage-to-owl-v1.0.md "v1.3"):
+  Every id cited for an EAC activity goes through the shared revoked-by remap;
+  deprecated and unresolved ones are dropped and counted. Each edge carries
+  ruleIds, citedIds and declaredBy (bridge_provenance.py), replaced on every
+  load, so missing bundles or an input that cannot be read fail the step
+  before any write.
 """
 
 import json
@@ -32,7 +39,10 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from .attck_revocations import RevocationRemap
 from .base import AbstractETL
+from .bridge_provenance import Citation, resolve_citations
+from .load_attck import load_revocation_remap
 
 logger = logging.getLogger(__name__)
 
@@ -74,12 +84,15 @@ ON MATCH SET
 
 _CYPHER_DISRUPTS = """\
 UNWIND $batch AS row
-MATCH (ec:EngagementConcept {activityId: row.activityId})
+MATCH (ec:EngagementConcept {activityId: row.source})
 OPTIONAL MATCH (tt:Technique {attackId: row.attackId})
 OPTIONAL MATCH (ts:SubTechnique {attackId: row.attackId})
 WITH row, ec, coalesce(tt, ts) AS t
 WHERE t IS NOT NULL
-MERGE (ec)-[:DISRUPTS]->(t)
+MERGE (ec)-[r:DISRUPTS]->(t)
+SET r.ruleIds    = row.ruleIds,
+    r.citedIds   = row.citedIds,
+    r.declaredBy = row.declaredBy
 """
 
 
@@ -101,6 +114,8 @@ def _load_concepts(
 
     The file is expected to be a list of objects with at least 'id' and 'name'.
     Alternative: an object with a top-level list value (probed automatically).
+    Raises if the file cannot be read or parsed: the edges to a missing node
+    would be lost without a word.
     """
     out: List[Dict] = []
     try:
@@ -131,10 +146,11 @@ def _load_concepts(
             out.append({
                 id_field:      concept_id,
                 "name":        item.get("name", ""),
-                "description": (item.get("description", "") or "")[:500],
+                "description": item.get("description", "") or "",
             })
     except Exception as exc:
         logger.error(f"[ENGAGE] Failed loading {path}: {exc}")
+        raise
     return out
 
 
@@ -185,6 +201,34 @@ def _probe_and_load_attack_mapping(path: Path) -> Tuple[bool, Dict[str, List[str
         return False, {}
 
 
+def engage_edges(
+    mapping: Dict[str, List[str]], eac_ids: Set[str], remap: RevocationRemap,
+) -> Tuple[List[Dict], Dict[str, int]]:
+    """DISRUPTS rows from the {attackId: [activityId, ...]} mapping.
+
+    Only the activities in eac_ids give edges; the others are filtered out
+    before the remap, so they count as nothing.
+
+    Returns:
+        (rows, stats). One row per edge, {source (activityId), attackId,
+        ruleIds, citedIds, declaredBy}; stats counts distinct
+        (activityId, cited id).
+    """
+    rows, counts = resolve_citations(
+        (
+            Citation(act_id, attack_id, "ENGAGE")
+            for attack_id, activity_ids in mapping.items()
+            for act_id in activity_ids
+            if act_id in eac_ids
+        ),
+        remap,
+    )
+    return rows, {
+        "disrupts_remapped": counts["remapped"],
+        "disrupts_dropped":  counts["dropped_deprecated"] + counts["unresolved"],
+    }
+
+
 class ENGAGELoader(AbstractETL):
     """ETL loader for MITRE ENGAGE EngagementConcept nodes and DISRUPTS edges."""
 
@@ -214,6 +258,8 @@ class ENGAGELoader(AbstractETL):
                 "activities":    0,
                 "approaches":    0,
                 "goals":         0,
+                "disrupts_remapped": 0,
+                "disrupts_dropped":  0,
             },
         }
 
@@ -244,6 +290,28 @@ class ENGAGELoader(AbstractETL):
             activities = _load_concepts(activities_p, "activityId")
             approaches = _load_concepts(approaches_p, "approachId")
             goals      = _load_concepts(goals_p,      "goalId")
+
+            # DISRUPTS rows — only EAC-prefixed activities, remapped before
+            # any write
+            eac_ids: Set[str] = {
+                a["activityId"]
+                for a in activities
+                if a["activityId"].startswith("EAC")
+            }
+            remap = load_revocation_remap(self.raw_data_dir)
+            if remap is None:
+                self.log_error(
+                    f"ATT&CK STIX bundles not found under {self.raw_data_dir}: "
+                    "cannot apply the revoked-by remap to DISRUPTS"
+                )
+                result["errors"].append("ATT&CK STIX bundles missing")
+                return result
+            edge_rows, edge_stats = engage_edges(attack_mapping, eac_ids, remap)
+            self.log_success(
+                f"DISRUPTS remap: {edge_stats['disrupts_remapped']} remapped "
+                f"via revoked-by, {edge_stats['disrupts_dropped']} dropped "
+                "(deprecated or unresolved id)"
+            )
 
             errors: List[str] = []
             nodes_created = 0
@@ -281,44 +349,26 @@ class ENGAGELoader(AbstractETL):
                 f"{len(approaches)} approaches, {len(goals)} goals"
             )
 
-            # Build DISRUPTS edges — only EAC-prefixed activities
-            # Build lookup: activityId → True for EAC activities
-            eac_ids: Set[str] = {
-                a["activityId"]
-                for a in activities
-                if a["activityId"].startswith("EAC")
-            }
-
-            seen_pairs: Set[Tuple[str, str]] = set()
-            disrupts_recs: List[Dict] = []
-            for attack_id, activity_ids in attack_mapping.items():
-                for act_id in activity_ids:
-                    if act_id not in eac_ids:
-                        continue  # SAC/SAP/SGO — no DISRUPTS edge
-                    pair = (act_id, attack_id)
-                    if pair not in seen_pairs:
-                        seen_pairs.add(pair)
-                        disrupts_recs.append({
-                            "activityId": act_id,
-                            "attackId":   attack_id,
-                        })
-
-            if disrupts_recs:
+            # Write DISRUPTS relationships
+            if edge_rows:
                 r = self.writer.execute_batch(
-                    _CYPHER_DISRUPTS, disrupts_recs, self.batch_size
+                    _CYPHER_DISRUPTS, edge_rows, self.batch_size
                 )
                 rels_created += r.get("rels_created", 0)
                 errors.extend(r.get("errors", []))
-
             self.log_success(
-                f"DISRUPTS: {len(disrupts_recs)} relationships written "
-                f"({len(eac_ids)} EAC activities → ATT&CK techniques)"
+                f"DISRUPTS: {len(edge_rows)} sent, {rels_created} created "
+                f"({len(eac_ids)} EAC activities)"
             )
 
             result["stats"]["nodes_created"] = nodes_created
             result["stats"]["rels_created"]  = rels_created
+            result["stats"].update(edge_stats)
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = {
+                "ENGAGE.disrupts_dropped": edge_stats["disrupts_dropped"],
+            }
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")

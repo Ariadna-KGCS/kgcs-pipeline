@@ -13,8 +13,9 @@ and deprecated ATT&CK targets"):
   - IDs present in no bundle (or revoked with no successor) are unresolved
     and counted.
 
-Bridges using it: CAPEC `IMPLEMENTS` (load_attck.py, remap BEFORE the
-sub-technique -> parent roll-up) and D3FEND `MITIGATED_BY` (load_d3fend.py).
+All five bridges use it, through bridge_provenance.resolve_citations:
+`IMPLEMENTS` (load_attck.py, remap BEFORE the sub-technique -> parent roll-up),
+`MITIGATED_BY`, `DETECTED_BY`, `COUNTERED_BY` and `DISRUPTS`.
 
 Only `attack-pattern` objects (techniques and sub-techniques) take part:
 bridges never target tactics.
@@ -167,38 +168,3 @@ def build_revocation_remap(stix_paths: Iterable[Path]) -> RevocationRemap:
         with open(path, encoding="utf-8") as fh:
             builder.add_bundle(json.load(fh).get("objects", []))
     return builder.build()
-
-
-def apply_remap(
-    pairs: Iterable[Tuple[str, str]],
-    remap: RevocationRemap,
-    target_index: int,
-) -> Tuple[List[Tuple[str, str]], Dict[str, int]]:
-    """Remap the ATT&CK side of each (a, b) pair; position given by target_index.
-
-    Returns (resolved pairs in input order, deduplicated; counts). Counts are
-    per distinct input pair: rows, remapped, dropped_deprecated, unresolved.
-    """
-    counts = {"rows": 0, "remapped": 0, "dropped_deprecated": 0, "unresolved": 0}
-    out: List[Tuple[str, str]] = []
-    seen_in: Set[Tuple[str, str]] = set()
-    seen_out: Set[Tuple[str, str]] = set()
-    for pair in pairs:
-        if pair in seen_in:
-            continue
-        seen_in.add(pair)
-        counts["rows"] += 1
-        status, target = remap.resolve(pair[target_index])
-        if status == DEPRECATED:
-            counts["dropped_deprecated"] += 1
-            continue
-        if status == UNRESOLVED:
-            counts["unresolved"] += 1
-            continue
-        if status == REMAPPED:
-            counts["remapped"] += 1
-        new = (target, pair[1]) if target_index == 0 else (pair[0], target)
-        if new not in seen_out:
-            seen_out.add(new)
-            out.append(new)
-    return out, counts

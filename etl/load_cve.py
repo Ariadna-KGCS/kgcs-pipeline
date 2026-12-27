@@ -50,15 +50,17 @@ logger = logging.getLogger(__name__)
 # Cypher statements
 # ---------------------------------------------------------------------------
 
+# The record with the greatest lastModified supplies these fields. Keep the
+# comparison inside FOREACH: projected with WITH, it is computed before the SET of
+# an earlier row of the same transaction, and an older record can win.
 _CYPHER_VULNERABILITY = """\
 UNWIND $batch AS row
 MERGE (v:Vulnerability {cveId: row.cveId})
-ON CREATE SET
-    v.source       = row.source,
-    v.published    = row.published,
-    v.lastModified = row.lastModified
-ON MATCH SET
-    v.lastModified = row.lastModified
+ON CREATE SET v.source = row.source, v.published = row.published
+FOREACH (_ IN CASE WHEN v.lastModified IS NULL OR row.lastModified >= v.lastModified
+              THEN [1] ELSE [] END |
+  SET v.vulnStatus = row.vulnStatus, v.description = row.description,
+      v.lastModified = row.lastModified)
 """
 
 _CYPHER_REFERENCE = """\
@@ -271,6 +273,25 @@ def _build_applicability_records(
 
     return config_records, node_records, has_configuration, has_node, matches_criteria
 
+def _vulnerability_record(cve: Dict) -> Dict:
+    """Vulnerability row of one NVD CVE record.
+
+    vulnStatus and the English description are copied verbatim, or None when
+    the record lacks them.
+    """
+    return {
+        "cveId":        cve.get("id", ""),
+        "source":       cve.get("sourceIdentifier", ""),
+        "published":    cve.get("published", ""),
+        "lastModified": cve.get("lastModified", ""),
+        "vulnStatus":   cve.get("vulnStatus"),
+        "description":  next(
+            (d.get("value") for d in cve.get("descriptions", []) if d.get("lang") == "en"),
+            None,
+        ),
+    }
+
+
 def _iter_vuln_records(path: Path) -> Generator[Tuple[Dict, List, List, Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, str]], List[Dict[str, str]], List[Dict[str, Any]]]], None, None]:
     """Yield ETL-ready records per CVE entry.
 
@@ -286,12 +307,7 @@ def _iter_vuln_records(path: Path) -> Generator[Tuple[Dict, List, List, Tuple[Li
             if not cve_id:
                 continue
 
-            vuln = {
-                "cveId":        cve_id,
-                "source":       cve.get("sourceIdentifier", ""),
-                "published":    cve.get("published", ""),
-                "lastModified": cve.get("lastModified", ""),
-            }
+            vuln = _vulnerability_record(cve)
 
             # References
             refs = []
@@ -311,6 +327,7 @@ def _iter_vuln_records(path: Path) -> Generator[Tuple[Dict, List, List, Tuple[Li
 
     except Exception as exc:
         logger.error(f"[CVE] Failed reading {path}: {exc}")
+        raise
 
 
 class CVELoader(AbstractETL):

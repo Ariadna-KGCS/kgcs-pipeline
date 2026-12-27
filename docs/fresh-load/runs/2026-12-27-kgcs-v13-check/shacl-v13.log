@@ -1,0 +1,4 @@
+INFO     etl.neo4j_writer: Neo4jWriter connected to bolt://localhost:7687 (database=kgcs-v13-check)
+INFO     shacl_export_v13: export: 1400 Vulnerability, 244 IMPLEMENTS, 3087 MITIGATED_BY, 286 DETECTED_BY, 259 COUNTERED_BY, 596 DISRUPTS, 1 BuildMetadata
+INFO     shacl_export_v13: validating (several minutes on a full build) ...
+INFO     shacl_export_v13: CONFORMS against cve.shacl.ttl, derivation.shacl.ttl, build.shacl.ttl (pinned spec/shapes); 0 warnings

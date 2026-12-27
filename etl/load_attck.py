@@ -18,6 +18,7 @@ Data sources (already downloaded — 3 STIX bundles):
   - data/raw/ATTCK/enterprise-attack.json
   - data/raw/ATTCK/ics-attack.json
   - data/raw/ATTCK/mobile-attack.json
+All three are required, here and in every step that uses the revoked-by remap.
 
 Processing order: enterprise → ics → mobile.
 
@@ -37,12 +38,14 @@ PART_OF resolution (spec 1.1.0, attck-to-owl-v1.0.md):
   whose kill chain equals the entry's kill_chain_name. Never by phaseName
   alone: 11 phase names are shared across the three matrices.
 
-IMPLEMENTS (spec 1.1.0, revoked/deprecated ATT&CK targets):
-  Sources are the CAPEC XML ATT&CK Taxonomy_Mappings and the STIX capec
-  external references (today carried only by revoked/deprecated
-  techniques). Each cited ATT&CK id goes through the shared revoked-by
-  remap (attck_revocations.py) BEFORE the sub-technique -> parent roll-up;
-  deprecated targets are dropped and counted.
+IMPLEMENTS (spec 1.1.0 revoked/deprecated targets, 1.3.0 provenance):
+  Sources are the CAPEC XML ATT&CK Taxonomy_Mappings (declared by CAPEC) and
+  the STIX capec external references (declared by ATTCK; on a revoked object
+  the successor inherits them). Each cited ATT&CK id goes through the shared
+  revoked-by remap (attck_revocations.py) BEFORE the sub-technique -> parent
+  roll-up; deprecated targets are dropped and counted. Each edge carries
+  ruleIds, citedIds and declaredBy (bridge_provenance.py), replaced on every
+  load, so an input that cannot be read fails the step before any write.
 
 SHACL invariants enforced here:
   SH-CORE-06: Every Technique has ≥1 PART_OF edge to a Tactic.
@@ -53,16 +56,15 @@ import json
 import logging
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .attck_revocations import (
-    DEPRECATED,
-    REMAPPED,
-    UNRESOLVED,
     RevocationRemap,
     RevocationRemapBuilder,
+    build_revocation_remap,
 )
 from .base import AbstractETL
+from .bridge_provenance import Citation, resolve_citations
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +77,8 @@ _DOMAIN_MAP = {
     "mobile":     "mobile",
 }
 _DOMAIN_PRIORITY = {"enterprise": 0, "ics": 1, "mobile": 2}
+# The bundles the downloader fetches; the revoked-by remap needs all three.
+_DOMAIN_BUNDLES = tuple(f"{domain}-attack.json" for domain in _DOMAIN_PRIORITY)
 # Kill chain carried by each bundle's techniques (x-mitre-tactic objects
 # have no kill_chain_name of their own; one kill chain per bundle).
 _KILL_CHAIN_BY_DOMAIN = {
@@ -146,9 +150,12 @@ MERGE (st)-[:SUBTECHNIQUE_OF]->(t)
 
 _CYPHER_IMPLEMENTS = """\
 UNWIND $batch AS row
-MATCH (ap:AttackPattern {capecId: row.capecId})
-MATCH (t:Technique {attackId: row.techniqueId})
-MERGE (ap)-[:IMPLEMENTS]->(t)
+MATCH (ap:AttackPattern {capecId: row.source})
+MATCH (t:Technique {attackId: row.attackId})
+MERGE (ap)-[r:IMPLEMENTS]->(t)
+SET r.ruleIds    = row.ruleIds,
+    r.citedIds   = row.citedIds,
+    r.declaredBy = row.declaredBy
 """
 
 
@@ -191,12 +198,11 @@ def _normalize_attack_id(raw_attack_id: str) -> Optional[str]:
 
 
 def _normalize_attack_id_to_technique(raw_attack_id: str) -> Optional[str]:
-    """Normalize ATT&CK IDs to top-level Technique IDs for IMPLEMENTS edges.
+    """Normalize a CAPEC-cited ATT&CK id to its top-level Technique id.
 
-    CAPEC taxonomy mappings may point to subtechniques (for example `1574.010`).
-    The current KGCS Offensive/Defensive chain operates on `Technique`, so
-    subtechnique mappings are collapsed to the parent technique (`T1574`) here.
-    Apply the revoked-by remap BEFORE this roll-up.
+    `1574.010` -> `T1574`, without any revoked-by remap: the IMPLEMENTS rule of
+    spec 1.0.0, kept for the v1.0 mode of expected_graph_deltas.py. The loader
+    rolls up in resolve_citations, after the remap.
     """
     attack_id = _normalize_attack_id(raw_attack_id)
     if attack_id and "." in attack_id:
@@ -208,7 +214,8 @@ def _capec_taxonomy_pairs(capec_xml_path: Path) -> Set[Tuple[str, str]]:
     """Extract CAPEC -> cited ATT&CK id pairs from CAPEC XML taxonomy mappings.
 
     The cited id is only `T`-prefixed, not rolled up: the revoked-by remap
-    must see the exact id CAPEC cites (see _resolve_implements).
+    must see the exact id CAPEC cites (see resolve_citations). Raises if the
+    XML cannot be parsed: a partial read must not reach the graph.
     """
     pairs: Set[Tuple[str, str]] = set()
     ap_tag = f"{{{_CAPEC_NS}}}Attack_Pattern"
@@ -237,8 +244,17 @@ def _capec_taxonomy_pairs(capec_xml_path: Path) -> Set[Tuple[str, str]]:
                 elem.clear()
     except Exception as exc:
         logger.error(f"[ATTCK] Failed parsing CAPEC taxonomy mappings from {capec_xml_path}: {exc}")
+        raise
 
     return pairs
+
+
+def _capec_citations(capec_xml_path: Path) -> List[Citation]:
+    """The IMPLEMENTS declarations of the CAPEC XML Taxonomy_Mappings."""
+    return [
+        Citation(capec_id, attack_id, "CAPEC")
+        for capec_id, attack_id in sorted(_capec_taxonomy_pairs(capec_xml_path))
+    ]
 
 
 def _find_attck_dir(raw_data_dir: Path) -> Optional[Path]:
@@ -262,12 +278,23 @@ def _ordered_stix_files(attck_dir: Path) -> List[Path]:
     return sorted(attck_dir.glob("*.json"), key=priority)
 
 
+def require_domain_bundles(stix_files: List[Path]) -> None:
+    """Raise FileNotFoundError unless the three domain bundles are in stix_files.
+
+    With one missing, its ids would be dropped as unresolved without an error.
+    """
+    missing = sorted(set(_DOMAIN_BUNDLES) - {path.name for path in stix_files})
+    if missing:
+        raise FileNotFoundError(f"ATT&CK bundles missing: {', '.join(missing)}")
+
+
 def _load_stix_bundle(
     path: Path, remap_builder: Optional[RevocationRemapBuilder] = None,
 ) -> Dict:
     """Load a STIX bundle JSON, returning {stix_id: object} maps.
 
     Every object is also fed to remap_builder (revoked ones included).
+    Raises if the file cannot be read or parsed.
 
     Returns:
       {
@@ -329,8 +356,39 @@ def _load_stix_bundle(
 
     except Exception as exc:
         logger.error(f"[ATTCK] Failed loading {path}: {exc}")
+        raise
 
     return result
+
+
+def load_revocation_remap(raw_data_dir: Path) -> Optional[RevocationRemap]:
+    """The revoked-by remap of the bundles under raw_data_dir, None if there are none.
+
+    Raises if a domain bundle is missing or a bundle cannot be read: a partial
+    remap would drop or keep the wrong edges.
+    """
+    attck_dir = _find_attck_dir(raw_data_dir)
+    files = _ordered_stix_files(attck_dir) if attck_dir else []
+    if not files:
+        return None
+    require_domain_bundles(files)
+    return build_revocation_remap(files)
+
+
+def _bundle_citations(bundle: Dict) -> List[Citation]:
+    """The IMPLEMENTS declarations of one loaded bundle (STIX capec references)."""
+    citations = [
+        Citation(capec_id, attack_id, "ATTCK")
+        for objects in (bundle["techniques"], bundle["subtechniques"])
+        for obj in objects.values()
+        if (attack_id := _external_id(obj, "mitre-attack"))
+        for capec_id in _capec_ids(obj)
+    ]
+    citations += [
+        Citation(capec_id, attack_id, "ATTCK", inherited=True)
+        for capec_id, attack_id in bundle["dead_capec_refs"]
+    ]
+    return citations
 
 
 def _part_of_pairs(bundle: Dict) -> Tuple[Set[Tuple[str, str]], int]:
@@ -365,37 +423,13 @@ def _part_of_pairs(bundle: Dict) -> Tuple[Set[Tuple[str, str]], int]:
     return pairs, unresolved
 
 
-def _resolve_implements(
-    refs: Iterable[Tuple[str, str]],
-    remap: RevocationRemap,
-    live_techniques: Set[str],
-) -> Tuple[Set[Tuple[str, str]], Dict[str, int]]:
-    """Turn (capecId, cited ATT&CK id) refs into IMPLEMENTS (capecId, Technique) pairs.
-
-    Order: revoked-by remap on the cited id, then sub-technique -> parent
-    roll-up. Counts are per distinct ref: rows, remapped,
-    dropped_deprecated, unresolved (id in no bundle, revoked without a
-    successor, or roll-up parent not a live Technique).
-    """
-    counts = {"rows": 0, "remapped": 0, "dropped_deprecated": 0, "unresolved": 0}
-    pairs: Set[Tuple[str, str]] = set()
-    for capec_id, cited in sorted(set(refs)):
-        counts["rows"] += 1
-        status, target = remap.resolve(cited)
-        if status == DEPRECATED:
-            counts["dropped_deprecated"] += 1
-            continue
-        if status == UNRESOLVED:
-            counts["unresolved"] += 1
-            continue
-        technique_id = _normalize_attack_id_to_technique(target)
-        if technique_id not in live_techniques:
-            counts["unresolved"] += 1
-            continue
-        if status == REMAPPED:
-            counts["remapped"] += 1
-        pairs.add((capec_id, technique_id))
-    return pairs, counts
+def _load_counters(stats: Dict[str, int]) -> Dict[str, int]:
+    return {
+        f"ATTCK.{name}": stats[name]
+        for name in (
+            "skipped_revoked", "implements_dropped_deprecated", "implements_unresolved",
+        )
+    }
 
 
 class ATTCKLoader(AbstractETL):
@@ -446,16 +480,14 @@ class ATTCKLoader(AbstractETL):
                 return result
 
             files = _ordered_stix_files(attck_dir)
-            if not files:
-                self.log_warning(f"No STIX JSON files found in {attck_dir}")
-                result["success"] = True
-                return result
+            require_domain_bundles(files)   # before any write
 
             capec_xml_path = self.raw_data_dir / "CAPEC" / "capec_latest.xml"
-            capec_taxonomy_pairs = (
-                _capec_taxonomy_pairs(capec_xml_path)
+            # IMPLEMENTS declarations (CAPEC here, ATT&CK per bundle below)
+            citations: List[Citation] = (
+                _capec_citations(capec_xml_path)
                 if capec_xml_path.exists()
-                else set()
+                else []
             )
 
             # Accumulate across all 3 bundles (deduplicate by attackId)
@@ -469,8 +501,6 @@ class ATTCKLoader(AbstractETL):
             # PART_OF pairs, resolved per bundle
             part_of_pairs: Set[Tuple[str, str]] = set()
             part_of_unresolved = 0
-            # IMPLEMENTS refs (capecId, cited ATT&CK id) before remap/roll-up
-            implements_refs: Set[Tuple[str, str]] = set(capec_taxonomy_pairs)
             remap_builder = RevocationRemapBuilder()
 
             total_skipped = 0
@@ -480,7 +510,7 @@ class ATTCKLoader(AbstractETL):
                 bundle = _load_stix_bundle(path, remap_builder)
                 domain = bundle["domain"]
                 total_skipped += bundle["skipped"]
-                implements_refs.update(bundle["dead_capec_refs"])
+                citations.extend(_bundle_citations(bundle))
 
                 pairs, unresolved = _part_of_pairs(bundle)
                 part_of_pairs.update(pairs)
@@ -519,18 +549,13 @@ class ATTCKLoader(AbstractETL):
                         rec = {
                             "attackId":    attack_id,
                             "name":        obj.get("name", ""),
-                            "description": obj.get("description", "")[:1000],
+                            "description": obj.get("description", ""),
                             "domain":      domain,
                         }
                         target = all_subtechniques if is_sub else all_techniques
                         if attack_id not in target:
                             target[attack_id] = rec
                         # else already present; domain accumulation handled in Cypher
-
-                        # Collect IMPLEMENTS refs (only non-subtechniques → CAPEC)
-                        if not is_sub:
-                            for capec_id in _capec_ids(obj):
-                                implements_refs.add((capec_id, attack_id))
 
                 # --- SUBTECHNIQUE_OF relationships ---
                 for rel in bundle["sub_of_rels"]:
@@ -615,19 +640,15 @@ class ATTCKLoader(AbstractETL):
                 f"live successor, {len(remap.deprecated)} deprecated, "
                 f"{len(remap.revoked_without_successor)} revoked without successor"
             )
-            implements_pairs, impl_counts = _resolve_implements(
-                implements_refs, remap, set(all_techniques)
+            impl_recs, impl_counts = resolve_citations(
+                citations, remap, rollup_to=set(all_techniques)
             )
             self.log_success(
-                f"IMPLEMENTS remap: {impl_counts['rows']} CAPEC→ATT&CK refs, "
+                f"IMPLEMENTS remap: {impl_counts['citations']} CAPEC→ATT&CK citations, "
                 f"{impl_counts['remapped']} remapped via revoked-by, "
                 f"{impl_counts['dropped_deprecated']} dropped as deprecated, "
                 f"{impl_counts['unresolved']} unresolved"
             )
-            impl_recs = [
-                {"capecId": capec, "techniqueId": tid}
-                for capec, tid in sorted(implements_pairs)
-            ]
             if impl_recs:
                 r = self.writer.execute_batch(
                     _CYPHER_IMPLEMENTS, impl_recs, self.batch_size
@@ -652,6 +673,7 @@ class ATTCKLoader(AbstractETL):
             result["stats"]["implements_unresolved"] = impl_counts["unresolved"]
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = _load_counters(result["stats"])
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")

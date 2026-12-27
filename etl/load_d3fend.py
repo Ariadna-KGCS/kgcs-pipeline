@@ -33,6 +33,11 @@ Revoked/deprecated ATT&CK ids (spec 1.1.0, attck-to-owl-v1.0.md):
   the three ATT&CK STIX bundles (attck_revocations.py). Revoked ids are
   remapped to their live successor, deprecated ones are dropped, ids in no
   bundle are unresolved; all three counts are logged, never silent.
+
+Provenance (spec 1.3.0, d3fend-to-owl-v1.0.md "v1.3"):
+  Each edge carries ruleIds, citedIds and declaredBy (bridge_provenance.py),
+  replaced on every load, so missing bundles or an input that cannot be read
+  fail the step before any write.
 """
 
 import json
@@ -40,9 +45,10 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from .attck_revocations import apply_remap, build_revocation_remap
+from .attck_revocations import RevocationRemap
 from .base import AbstractETL
-from .load_attck import _find_attck_dir, _ordered_stix_files
+from .bridge_provenance import Citation, resolve_citations
+from .load_attck import load_revocation_remap
 
 logger = logging.getLogger(__name__)
 
@@ -66,8 +72,11 @@ OPTIONAL MATCH (tt:Technique {attackId: row.attackId})
 OPTIONAL MATCH (ts:SubTechnique {attackId: row.attackId})
 WITH row, coalesce(tt, ts) AS t
 WHERE t IS NOT NULL
-MATCH (d:DefensiveTechnique {d3fendId: row.d3fendId})
-MERGE (t)-[:MITIGATED_BY]->(d)
+MATCH (d:DefensiveTechnique {d3fendId: row.source})
+MERGE (t)-[r:MITIGATED_BY]->(d)
+SET r.ruleIds    = row.ruleIds,
+    r.citedIds   = row.citedIds,
+    r.declaredBy = row.declaredBy
 """
 
 
@@ -82,17 +91,11 @@ def _build_d3fend_id_lookup(d3fend_json_path: Path) -> Dict[str, str]:
     We look for objects that have a 'd3fend-id' (or 'd3f:d3fend-id')
     property and a '@id' that contains a '#Fragment' or '/Fragment'.
 
-    Returns an empty dict if the file cannot be parsed or has an
-    unexpected schema (caller will fallback to using the fragment as-is).
+    Returns an empty dict if the file has an unexpected schema (caller will
+    fallback to using the fragment as-is). Raises if the file is absent or
+    cannot be read or parsed: the fallback would key the nodes differently.
     """
     lookup: Dict[str, str] = {}
-    if not d3fend_json_path.exists():
-        logger.warning(
-            f"[D3FEND] d3fend.json not found at {d3fend_json_path} — "
-            "falling back to URI fragment as d3fendId"
-        )
-        return lookup
-
     try:
         with open(d3fend_json_path, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -140,7 +143,8 @@ def _build_d3fend_id_lookup(d3fend_json_path: Path) -> Dict[str, str]:
                     lookup[fragment] = val
 
     except Exception as exc:
-        logger.warning(f"[D3FEND] Could not parse d3fend.json: {exc}")
+        logger.error(f"[D3FEND] Could not parse d3fend.json: {exc}")
+        raise
 
     return lookup
 
@@ -154,6 +158,9 @@ def _extract_mappings(
     id_lookup: Dict[str, str],
 ) -> Tuple[Dict[str, Dict], List[Dict], int]:
     """Parse d3fend-full-mappings.json SPARQL result.
+
+    Raises if the file cannot be read or parsed: a partial read must not reach
+    the graph.
 
     Returns:
       (defensive_tech_dict, mitigated_by_list, fallback_count)
@@ -214,8 +221,29 @@ def _extract_mappings(
 
     except Exception as exc:
         logger.error(f"[D3FEND] Failed reading {mappings_path}: {exc}")
+        raise
 
     return defensive_techs, mitigated_by, fallbacks
+
+
+def d3fend_edges(
+    mappings: List[Dict], remap: RevocationRemap,
+) -> Tuple[List[Dict], Dict[str, int]]:
+    """MITIGATED_BY rows from the [{attackId, d3fendId}] mappings.
+
+    Returns:
+        (rows, stats). One row per edge, {source (d3fendId), attackId, ruleIds,
+        citedIds, declaredBy}; stats counts distinct (d3fendId, cited id).
+    """
+    rows, counts = resolve_citations(
+        (Citation(m["d3fendId"], m["attackId"], "D3FEND") for m in mappings),
+        remap,
+    )
+    return rows, {
+        "mitigated_by_remapped":           counts["remapped"],
+        "mitigated_by_dropped_deprecated": counts["dropped_deprecated"],
+        "mitigated_by_unresolved":         counts["unresolved"],
+    }
 
 
 class D3FENDLoader(AbstractETL):
@@ -259,10 +287,11 @@ class D3FENDLoader(AbstractETL):
             mappings_p  = d3fend_dir / "d3fend-full-mappings.json"
             ontology_p  = d3fend_dir / "d3fend.json"
 
-            if not mappings_p.exists():
-                self.log_error(f"d3fend-full-mappings.json not found: {mappings_p}")
-                result["errors"].append(f"Missing: {mappings_p}")
-                return result
+            for p in (mappings_p, ontology_p):
+                if not p.exists():
+                    self.log_error(f"Missing: {p}")
+                    result["errors"].append(f"Missing: {p}")
+                    return result
 
             # Build canonical ID lookup from ontology
             id_lookup = _build_d3fend_id_lookup(ontology_p)
@@ -280,31 +309,20 @@ class D3FENDLoader(AbstractETL):
                 )
 
             # Remap ATT&CK ids through the shared revoked-by table
-            attck_dir = _find_attck_dir(self.raw_data_dir)
-            stix_files = _ordered_stix_files(attck_dir) if attck_dir else []
-            if not stix_files:
+            remap = load_revocation_remap(self.raw_data_dir)
+            if remap is None:
                 self.log_error(
                     f"ATT&CK STIX bundles not found under {self.raw_data_dir}: "
                     "cannot apply the revoked-by remap to MITIGATED_BY"
                 )
                 result["errors"].append("ATT&CK STIX bundles missing")
                 return result
-            remap = build_revocation_remap(stix_files)
-            remapped_pairs, remap_counts = apply_remap(
-                ((row["attackId"], row["d3fendId"]) for row in mitigated_by),
-                remap,
-                target_index=0,
-            )
-            mitigated_by = [
-                {"attackId": attack_id, "d3fendId": d3fend_id}
-                for attack_id, d3fend_id in remapped_pairs
-            ]
+            edge_rows, edge_stats = d3fend_edges(mitigated_by, remap)
             self.log_success(
-                f"MITIGATED_BY remap: {remap_counts['rows']} (ATT&CK, D3FEND) pairs, "
-                f"{remap_counts['remapped']} remapped via revoked-by, "
-                f"{remap_counts['dropped_deprecated']} dropped as deprecated, "
-                f"{remap_counts['unresolved']} unresolved, "
-                f"{len(mitigated_by)} distinct pairs after remap"
+                f"MITIGATED_BY remap: {len(mitigated_by)} (ATT&CK, D3FEND) pairs, "
+                f"{edge_stats['mitigated_by_remapped']} remapped via revoked-by, "
+                f"{edge_stats['mitigated_by_dropped_deprecated']} dropped as deprecated, "
+                f"{edge_stats['mitigated_by_unresolved']} unresolved"
             )
 
             errors: List[str] = []
@@ -322,25 +340,27 @@ class D3FENDLoader(AbstractETL):
             self.log_success(f"DefensiveTechnique: {len(node_recs)} nodes written")
 
             # Write MITIGATED_BY relationships
-            if mitigated_by:
+            if edge_rows:
                 r = self.writer.execute_batch(
-                    _CYPHER_MITIGATED_BY, mitigated_by, self.batch_size
+                    _CYPHER_MITIGATED_BY, edge_rows, self.batch_size
                 )
                 rels_created += r.get("rels_created", 0)
                 errors.extend(r.get("errors", []))
             self.log_success(
-                f"MITIGATED_BY: {len(mitigated_by)} relationships written"
+                f"MITIGATED_BY: {len(edge_rows)} sent, {rels_created} created"
             )
 
             result["stats"]["nodes_created"] = nodes_created
             result["stats"]["rels_created"]  = rels_created
             result["stats"]["id_fallbacks"]  = fallbacks
-            result["stats"]["mitigated_by"]  = len(mitigated_by)
-            result["stats"]["mitigated_by_remapped"] = remap_counts["remapped"]
-            result["stats"]["mitigated_by_dropped_deprecated"] = remap_counts["dropped_deprecated"]
-            result["stats"]["mitigated_by_unresolved"] = remap_counts["unresolved"]
+            result["stats"]["mitigated_by"]  = len(edge_rows)
+            result["stats"].update(edge_stats)
             result["errors"]  = errors
             result["success"] = len(errors) == 0
+            result["counters"] = {
+                f"D3FEND.{name}": edge_stats[name]
+                for name in ("mitigated_by_dropped_deprecated", "mitigated_by_unresolved")
+            }
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")

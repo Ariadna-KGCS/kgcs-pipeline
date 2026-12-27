@@ -9,9 +9,9 @@ One directory per full build, named `<YYYY-MM-DD>-<database>`. Procedure:
 | ---- | ----------- | ------------ |
 | `README.md` | hand-written | what was built, what passed, what was *not* verified, findings |
 | `summary.json` | step 4, hand-written from the logs (schema below) | the machine-comparable record; the report's only source of figures |
-| `expected-v12.json` / `.md` | step 1 | the target the graph was measured against |
+| `expected-v12.json` / `.md`, `expected-v13.json` / `.md` | step 1 | the target the graph was measured against |
 | `etl.log` | step 2 (INFO) | per-step counters and timing |
-| `postload.log`, `shacl-v12.log`, `compare-v12.log`, `graph-quality.log`, `stats.log`, `stats.json` | step 3 | the evidence behind every PASS |
+| `postload.log`, `shacl-v12.log`, `shacl-v13.log`, `compare-v12.log`, `compare-v13.log`, `graph-quality.log`, `stats.log`, `stats.json`; `stats-base.json` and `compare-builds.log` when the inputs are those of an earlier build | step 3 | the evidence behind every PASS |
 | `report.html` | step 5: `python scripts\build_run_report.py <run-dir> --compare-siblings`, from `summary.json` (figures) and `README.md` (findings, sample, not verified) | human-readable report, one self-contained file, with the figures of the earlier runs beside this one; never edited by hand |
 
 Not kept in the repository: `download.log` (volume, no decisions in it),

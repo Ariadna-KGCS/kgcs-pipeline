@@ -45,7 +45,7 @@ def test_cwe_vocabularies_match_pinned_shapes():
     lists = _shape_in_lists("cwe.shacl.ttl", "ConsequenceShape")
     assert set(lists["scope"]) == set(SCOPES)
     assert set(lists["technical_impact"]) == set(CWE_IMPACTS)
-    assert len(CWE_IMPACTS) == 25
+    assert len(CWE_IMPACTS) == 27
     assert set(lists["consequence_likelihood"]) == set(LIKELIHOODS)
 
 

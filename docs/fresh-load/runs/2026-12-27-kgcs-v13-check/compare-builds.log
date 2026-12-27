@@ -1,0 +1,56 @@
+Base: kgcs-2026-11-27. New: kgcs-v13-check.
+
+| Name | Base | Expected | New | |
+| --- | ---: | ---: | ---: | --- |
+| Platform | 1,884,010 | 1,884,010 | 1,884,010 |  |
+| PlatformConfiguration | 680,881 | 680,881 | 680,881 |  |
+| Vulnerability | 433,070 | 433,070 | 433,070 |  |
+| Reference | 946,916 | 946,916 | 946,916 |  |
+| Score | 586,548 | 586,548 | 586,548 |  |
+| Weakness | 984 | 984 | 984 |  |
+| AttackPattern | 615 | 615 | 615 |  |
+| Technique | 383 | 383 | 383 |  |
+| SubTechnique | 552 | 552 | 552 |  |
+| Tactic | 39 | 39 | 39 |  |
+| DefensiveTechnique | 145 | 145 | 145 |  |
+| DetectionAnalytic | 102 | 102 | 102 |  |
+| DeceptionTechnique | 33 | 33 | 33 |  |
+| EngagementConcept | 45 | 45 | 45 |  |
+| Consequence | 2,092 | 2,092 | 2,092 |  |
+| BuildMetadata | 1 | 1 | 1 |  |
+| KevEntry | 1,805 | 1,805 | 1,805 |  |
+| EpssScore | 413,377 | 413,377 | 413,377 |  |
+| SsvcDecision | 227,528 | 227,528 | 227,528 |  |
+| AtlasTactic | 16 | 16 | 16 |  |
+| AtlasTechnique | 120 | 120 | 120 |  |
+| AtlasSubTechnique | 88 | 88 | 88 |  |
+| AtlasMitigation | 40 | 40 | 40 |  |
+| VulnerabilityConfiguration | 785,243 | 785,243 | 785,243 |  |
+| VulnerabilityConfigurationNode | 1,239,007 | 1,239,007 | 1,239,007 |  |
+| MATCHES_PLATFORM | 32,391,556 | 32,391,556 | 32,391,556 |  |
+| AFFECTS | 2,666,024 | 2,666,024 | 2,666,024 |  |
+| REFERENCES | 1,397,679 | 1,397,679 | 1,397,679 |  |
+| HAS_SCORE | 586,548 | 586,548 | 586,548 |  |
+| CAUSED_BY | 379,138 | 379,138 | 379,138 |  |
+| DEMONSTRATED_BY | 1,212 | 1,212 | 1,212 |  |
+| IMPLEMENTS | 244 | 244 | 244 |  |
+| PART_OF | 441 | 441 | 441 |  |
+| SUBTECHNIQUE_OF | 552 | 552 | 552 |  |
+| MITIGATED_BY | 3,087 | 3,087 | 3,087 |  |
+| DETECTED_BY | 278 | 286 | 286 |  |
+| COUNTERED_BY | 255 | 259 | 259 |  |
+| DISRUPTS | 593 | 596 | 596 |  |
+| HAS_CONSEQUENCE | 2,092 | 2,092 | 2,092 |  |
+| HAS_KEV_ENTRY | 1,805 | 1,805 | 1,805 |  |
+| HAS_EPSS | 413,377 | 413,377 | 413,377 |  |
+| HAS_SSVC | 227,528 | 227,528 | 227,528 |  |
+| ACHIEVES | 225 | 225 | 225 |  |
+| SPECIALIZES | 88 | 88 | 88 |  |
+| MITIGATES | 361 | 361 | 361 |  |
+| ADAPTED_FROM | 44 | 44 | 44 |  |
+| HAS_CONFIGURATION | 785,243 | 785,243 | 785,243 |  |
+| HAS_NODE | 1,239,007 | 1,239,007 | 1,239,007 |  |
+| MATCHES_CRITERIA | 3,302,364 | 3,302,364 | 3,302,364 |  |
+| CHILD_OF | 533 | 533 | 533 |  |
+
+EQUAL (50 rows)

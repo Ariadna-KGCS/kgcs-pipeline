@@ -37,6 +37,7 @@ Test-Path "$previous\manifest.csv"       # must print True; if False, do step 6 
 
 Remove-Item data\raw -Recurse -Force
 New-Item -ItemType Directory data\raw | Out-Null
+New-Item -ItemType Directory <run-dir> | Out-Null      # the logs from here on go into it
 python scripts/download.py --standard all 2>&1 | Out-File -Encoding utf8 <run-dir>\download.log
 if ($LASTEXITCODE -ne 0) { throw "download.py failed (exit $LASTEXITCODE): failed sources are named in download.log" }
 python scripts/download_schemas.py       # so the schemas archived in step 6 are this build's own
@@ -63,6 +64,47 @@ CPE-MATCH chunk counts. A namespace or major-version change means reading the
 loader before running it — CWE 5.0 (2026-10) moved from `cwe-7` to `cwe-8` and
 would have loaded zero weaknesses with the previous `load_cwe.py`.
 
+## Same inputs as an earlier build
+
+To verify a code change, load the raw data an earlier build archived (its step 6)
+instead of downloading: of step 0, run the preflight (`git status`,
+`sync_spec.py --check`, `pytest`) and skip everything from `Remove-Item` on.
+`data\raw` is left alone.
+
+Every script that reads raw data **defaults to `data\raw`**. Set `$raw` once, in
+the PowerShell session that runs all the steps, and pass it:
+
+```powershell
+$raw = '<archive-root>\standards\<YYYYMMDD>\raw'      # the earlier build's archive, only read
+Test-Path "$raw\..\manifest.csv"                       # must print True
+New-Item -ItemType Directory <run-dir> | Out-Null
+```
+
+These commands replace their namesakes in steps 1 to 3; the other commands of
+those steps run as written there.
+
+```powershell
+# step 1
+python validation\expected_v12_deltas.py --raw-data-dir $raw --json <run-dir>\expected-v12.json 2>&1 | Out-File -Encoding utf8 <run-dir>\expected-v12.md
+python validation\expected_v13_deltas.py --raw-data-dir $raw --json <run-dir>\expected-v13.json 2>&1 | Out-File -Encoding utf8 <run-dir>\expected-v13.md
+
+# step 2 (the dry run prints the raw_data_dir it would read)
+$env:NEO4J_DATABASE = '<database>'
+python scripts/run_all_etl.py --raw-data-dir $raw --dry-run
+python scripts/run_all_etl.py --raw-data-dir $raw 2>&1 | Out-File -Encoding utf8 <run-dir>\etl.log
+
+# step 3
+python validation\expected_v12_deltas.py --raw-data-dir $raw --compare-neo4j --skip-cve 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-v12.log
+python validation\expected_v13_deltas.py --raw-data-dir $raw --compare-neo4j 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-v13.log
+python validation\expected_graph_deltas.py --raw-data-dir $raw --skip-cve --json <run-dir>\expected-graph.json
+python validation\check_graph_quality.py --raw-data-dir $raw --expected <run-dir>\expected-graph.json 2>&1 | Out-File -Encoding utf8 <run-dir>\graph-quality.log
+```
+
+After a failed step, every `--step` command takes `--raw-data-dir $raw` too. In
+step 6 the input of this build is `$raw`: write `raw = $raw` in `$src`. The logs
+and the expected JSON files record the path in `$raw`; replace its
+`<archive-root>` part before committing the run directory.
+
 ## Step 1 — Expected counts, offline
 
 Why: the comparison target must exist *before* the graph does, computed from
@@ -71,11 +113,19 @@ check available afterwards is "looks plausible".
 
 ```powershell
 python validation\expected_v12_deltas.py --json <run-dir>\expected-v12.json 2>&1 | Out-File -Encoding utf8 <run-dir>\expected-v12.md
+python validation\expected_v13_deltas.py --json <run-dir>\expected-v13.json 2>&1 | Out-File -Encoding utf8 <run-dir>\expected-v13.md
 ```
 
-Gate — the numbers are in the same order of magnitude as the previous run's
-`expected-v12.json`, and any large move is explained by a feed change seen in
-step 0 (e.g. KEV grows monotonically; ADAPTED_FROM drops only if ATT&CK retired
+`expected_v13_deltas.py` gives what spec 1.3.0 added: nodes per `vulnStatus`,
+descriptions (nodes and total characters, so that a cut text shows), CVSS 2.0
+severities, the five bridges into ATT&CK with their entries per rule and
+declarer, and the 16 `loadCounters`. It reads the NVD files twice and takes a
+few minutes.
+
+Gate — both scripts exit 0 (`expected_v13_deltas.py` stops on an input that is
+missing or cannot be read whole), the numbers are in the same order of
+magnitude as the previous run's `expected-v12.json`, and any large move is
+explained by a feed change seen in step 0 (e.g. KEV grows monotonically; ADAPTED_FROM drops only if ATT&CK retired
 a technique ATLAS references).
 
 ## Step 2 — ETL into a new database
@@ -143,9 +193,39 @@ python scripts/run_all_etl.py 2>&1 | Out-File -Encoding utf8 <run-dir>\etl.log
 ```
 
 Gate — last lines read `STEP N/N: build_metadata` and
-`Pipeline complete — all steps succeeded.`; no `✗`, no `DOWN`. Keep the log at
+`Pipeline complete — all steps succeeded.`; no `✗`, no `DOWN`; and
+`Select-String ' ERROR ' <run-dir>\etl.log` returns nothing. Keep the log at
 INFO: `--log-level DEBUG` also enables the Neo4j driver's logger (a 6 GB Bolt
 trace in the 2026-09-06 run).
+
+### After a failed step
+
+The load stops at the first step that fails. `BuildMetadata.loadCounters` (what
+each step dropped) is written by the last step from the counters of that same
+run, so a load resumed with `--step` does not have the counters of the steps that
+ran before the failure.
+
+Start again on a new database. Resume instead only if neither the code nor the
+raw data changed since the load started (otherwise `pipelineCommit` or the
+expected counts of step 1 do not describe the graph): run the failed step and the
+remaining ones, `build_metadata` last, then run again each step that has
+counters.
+
+```powershell
+$steps = 'constraints','cpe','cve','cvss','kev','epss','ssvc','cwe','capec','attck','atlas','d3fend','car','shield','engage','build_metadata'
+$from = $steps.IndexOf('<failed-step>')
+if ($from -lt 0) { throw "unknown step" }
+$counted = 'cvss','kev','epss','ssvc','cwe','attck','d3fend','car','shield','engage'
+foreach ($step in $steps[$from..($steps.Count - 1)] + $counted) {
+  python scripts/run_all_etl.py --step $step 2>&1 | Out-File -Encoding utf8 -Append <run-dir>\etl-resume.log
+  if ($LASTEXITCODE -ne 0) { throw "step $step failed: see etl-resume.log" }
+}
+```
+
+Gate — the loop ends without a `throw` and `Select-String ' ERROR '
+<run-dir>\etl-resume.log` returns nothing (`etl.log` keeps the failure). In step
+3, `load_counters_complete` checks that the 16 counters are there and
+`compare-v13` checks their values.
 
 ## Step 3 — Post-load validation
 
@@ -155,18 +235,47 @@ Same PowerShell session (`$env:NEO4J_DATABASE` still set). All without
 ```powershell
 python validation\validate_all_standards.py --post-load 2>&1 | Out-File -Encoding utf8 <run-dir>\postload.log
 python validation\shacl_export_v12.py 2>&1 | Out-File -Encoding utf8 <run-dir>\shacl-v12.log
+python validation\shacl_export_v13.py 2>&1 | Out-File -Encoding utf8 <run-dir>\shacl-v13.log
 python validation\expected_v12_deltas.py --compare-neo4j --skip-cve 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-v12.log
+python validation\expected_v13_deltas.py --compare-neo4j 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-v13.log
 python validation\expected_graph_deltas.py --skip-cve --json <run-dir>\expected-graph.json
 python validation\check_graph_quality.py --expected <run-dir>\expected-graph.json 2>&1 | Out-File -Encoding utf8 <run-dir>\graph-quality.log
 python validation\extract_neo4j_stats.py --pretty --check-minimums 2>&1 | Out-File -Encoding utf8 <run-dir>\stats.log
 python validation\extract_neo4j_stats.py --json > <run-dir>\stats.json
 ```
 
-Gate — every script exits 0; `compare-v12` reports no difference against
-step 1; stats minimums pass. Known gap: `extract_neo4j_stats.py` omits
-`VulnerabilityConfiguration` / `VulnerabilityConfigurationNode`; reconcile
-total nodes with `MATCH (n) RETURN labels(n)[0] AS l, count(*)` and the ETL
-counters in `etl.log`.
+Gate — every script exits 0; `compare-v12` and `compare-v13` report no
+difference against step 1; stats minimums pass, and `--check-minimums` also
+fails on a label or relationship type that its count lists and the graph do not
+share. Every post-load check must pass, `cwe_consequence_vocabulary` included:
+it was red with spec 1.2.1 on CWE 5.0 values that spec 1.3.0 admits.
+
+**Compare with the earlier build** (only after loading the
+[same inputs](#same-inputs-as-an-earlier-build) as that build): compare the two
+count by count. The five bridges must equal the offline expected values and every
+other label and relationship type must equal the earlier build.
+
+Extract the base from the earlier database (read-only) with this pipeline's
+script. This session's `NEO4J_DATABASE` still names the new database, so the
+command sets the earlier one and restores it, also when interrupted:
+
+```powershell
+$current = $env:NEO4J_DATABASE
+try {
+  $env:NEO4J_DATABASE = '<base-database>'
+  python validation\extract_neo4j_stats.py --json > <run-dir>\stats-base.json
+} finally {
+  $env:NEO4J_DATABASE = $current
+}
+python validation\compare_builds.py --base <run-dir>\stats-base.json --new <run-dir>\stats.json --expected <run-dir>\expected-v13.json 2>&1 | Out-File -Encoding utf8 <run-dir>\compare-builds.log
+```
+
+Each stats file names the database it was read from, and the comparison is
+refused when both name the same one. A `stats.json` committed by a run before
+spec 1.3.0 names none, has no coverage information and is refused too. The
+UTF-16 that Windows PowerShell 5.1 writes with `>` is read as is. Gate — exit 0,
+and the `sourceSnapshots` of the two `BuildMetadata` nodes are equal (the script
+does not read them).
 
 ## Step 4 — Sample, not just aggregates
 

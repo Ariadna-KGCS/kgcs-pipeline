@@ -49,7 +49,7 @@ import yaml
 
 from .attck_revocations import DEPRECATED, REMAPPED, UNRESOLVED, build_revocation_remap
 from .base import AbstractETL
-from .load_attck import _find_attck_dir, _ordered_stix_files
+from .load_attck import _find_attck_dir, _ordered_stix_files, require_domain_bundles
 
 logger = logging.getLogger(__name__)
 
@@ -349,7 +349,9 @@ class ATLASLoader(AbstractETL):
             )
         try:
             data = transform_atlas(read_atlas(path))
-            remap = build_revocation_remap(_ordered_stix_files(attck_dir))
+            stix_files = _ordered_stix_files(attck_dir)
+            require_domain_bundles(stix_files)
+            remap = build_revocation_remap(stix_files)
         except (OSError, ValueError, KeyError, yaml.YAMLError) as exc:
             return self._error_result(f"ATLAS transform failed ({path.name}): {exc}")
         adapted, remap_counts = resolve_adapted_from(data["attack_refs"], remap)

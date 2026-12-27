@@ -37,7 +37,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from etl import Neo4jWriter
 from etl.init_constraints import run_constraints
-from etl.build_metadata import run_build_metadata
+from etl.build_metadata import run_build_metadata, write_load_counters
 from etl.load_cpe    import CPELoader
 from etl.load_cve    import CVELoader
 from etl.load_cvss   import CVSSLoader
@@ -67,8 +67,8 @@ def _run_constraints(writer, raw_data_dir: Path, batch_size: int):
     return run_constraints(writer)
 
 
-def _run_build_metadata(writer, raw_data_dir: Path, batch_size: int):
-    return run_build_metadata(writer, raw_data_dir)
+def _run_build_metadata(writer, raw_data_dir: Path, batch_size: int, counters=None):
+    return run_build_metadata(writer, raw_data_dir, counters)
 
 
 def _make_loader(cls):
@@ -107,6 +107,52 @@ STEPS = [
 ]
 
 STEP_NAMES = [name for name, _ in STEPS]
+
+
+# ---------------------------------------------------------------------------
+# Run
+# ---------------------------------------------------------------------------
+
+def run_steps(writer, selected, raw_data_dir: Path, batch_size: int) -> bool:
+    """Run (name, callable) steps in order; stop at the first failure.
+
+    The load counters each step returns go to the build_metadata step. A run
+    without that step (--step) replaces those counters on the existing node.
+    """
+    counters = {}
+    total_steps = len(selected)
+    for step_idx, (name, fn) in enumerate(selected, 1):
+        logger.info(f"{'='*60}")
+        logger.info(f"STEP {step_idx}/{total_steps}: {name}")
+        logger.info(f"{'='*60}")
+        extra = {"counters": counters} if name == "build_metadata" else {}
+        try:
+            result = fn(writer, raw_data_dir, batch_size, **extra)
+        except Exception as exc:
+            logger.error(f"[{name}] Unhandled exception: {exc}")
+            return False
+
+        if result is None:
+            logger.warning(f"[{name}] Step returned None — treating as success")
+            continue
+
+        success = result.get("success", False)
+        errors  = result.get("errors", [])
+        stats   = result.get("stats", {})
+
+        if success:
+            logger.info(f"[{name}] SUCCESS — stats: {stats}")
+        else:
+            logger.error(f"[{name}] FAILED — errors: {errors}")
+            return False   # Hard stop on first failure (ETL is causally ordered)
+        counters.update(result.get("counters", {}))
+
+    if counters and not any(name == "build_metadata" for name, _ in selected):
+        written = write_load_counters(writer, counters)
+        if not written["success"]:
+            logger.error(f"loadCounters not written: {written['errors']}")
+            return False
+    return True
 
 
 # ---------------------------------------------------------------------------
@@ -195,35 +241,8 @@ def main() -> int:
             return 1
 
     # Run pipeline
-    overall_success = True
-
     with Neo4jWriter() as writer:
-        total_steps = len(selected)
-        for step_idx, (name, fn) in enumerate(selected, 1):
-            logger.info(f"{'='*60}")
-            logger.info(f"STEP {step_idx}/{total_steps}: {name}")
-            logger.info(f"{'='*60}")
-            try:
-                result = fn(writer, raw_data_dir, batch_size)
-            except Exception as exc:
-                logger.error(f"[{name}] Unhandled exception: {exc}")
-                overall_success = False
-                break
-
-            if result is None:
-                logger.warning(f"[{name}] Step returned None — treating as success")
-                continue
-
-            success = result.get("success", False)
-            errors  = result.get("errors", [])
-            stats   = result.get("stats", {})
-
-            if success:
-                logger.info(f"[{name}] SUCCESS — stats: {stats}")
-            else:
-                logger.error(f"[{name}] FAILED — errors: {errors}")
-                overall_success = False
-                break   # Hard stop on first failure (ETL is causally ordered)
+        overall_success = run_steps(writer, selected, raw_data_dir, batch_size)
 
     if overall_success:
         logger.info("Pipeline complete — all steps succeeded.")

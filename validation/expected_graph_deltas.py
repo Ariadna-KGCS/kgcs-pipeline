@@ -8,9 +8,9 @@ for the edge types touched by the fixes, in two modes:
         PART_OF by Tactic.phaseName, no revoked-by remap, CAUSED_BY without
         provenance. Must reproduce the kgcs-demo counts of 2026-09-26.
   v1.1  the fixed loaders (spec 1.1.0), using their own transform
-        functions: PART_OF by same-bundle tactic attackId, the shared
-        revoked-by remap on IMPLEMENTS and MITIGATED_BY, and CAUSED_BY
-        provenance lists.
+        functions: PART_OF by same-bundle tactic attackId, IMPLEMENTS from
+        resolve_citations (spec 1.3.0), the shared revoked-by remap on
+        IMPLEMENTS and MITIGATED_BY, and CAUSED_BY provenance lists.
 
 Every count applies the loaders' MATCH semantics: an edge is counted only
 when both endpoint nodes are created by the load (Vulnerability nodes: every
@@ -39,18 +39,18 @@ from etl.attck_revocations import (  # noqa: E402
     REMAPPED,
     UNRESOLVED,
     RevocationRemapBuilder,
-    apply_remap,
 )
+from etl.bridge_provenance import Citation, resolve_citations  # noqa: E402
 from etl.load_attck import (  # noqa: E402
+    _bundle_citations,
+    _capec_citations,
     _capec_ids,
-    _capec_taxonomy_pairs,
     _external_id,
     _find_attck_dir,
     _load_stix_bundle,
     _normalize_attack_id_to_technique,
     _ordered_stix_files,
     _part_of_pairs,
-    _resolve_implements,
 )
 from etl.load_capec import _iter_capec_records  # noqa: E402
 from etl.load_cwe import (  # noqa: E402
@@ -60,7 +60,11 @@ from etl.load_cwe import (  # noqa: E402
     _iter_weakness_nodes,
     _ordered_cve_files,
 )
-from etl.load_d3fend import _build_d3fend_id_lookup, _extract_mappings  # noqa: E402
+from etl.load_d3fend import (  # noqa: E402
+    _build_d3fend_id_lookup,
+    _extract_mappings,
+    d3fend_edges,
+)
 
 # kgcs-demo edge counts, 2026-09-26 (kgcs-research working notes: ATT&CK §"Què
 # hi ha carregat avui", CAPEC idem, D3FEND idem, CWE idem; identical to
@@ -94,12 +98,14 @@ def read_attck(raw: Path) -> Dict:
     part_of_v11: Set[Tuple[str, str]] = set()
     part_of_unresolved = 0
     dead_capec_refs: Set[Tuple[str, str]] = set()
+    stix_citations: Set[Citation] = set()
     kill_chain_phase_entries = 0
 
     for path in _ordered_stix_files(attck_dir):
         bundle = _load_stix_bundle(path, builder)
         domain = bundle["domain"]
         dead_capec_refs.update(bundle["dead_capec_refs"])
+        stix_citations.update(_bundle_citations(bundle))
         pairs, unresolved = _part_of_pairs(bundle)
         part_of_v11 |= pairs
         part_of_unresolved += unresolved
@@ -147,6 +153,7 @@ def read_attck(raw: Path) -> Dict:
         "part_of_unresolved": part_of_unresolved,
         "kill_chain_phase_entries": kill_chain_phase_entries,
         "dead_capec_refs": dead_capec_refs,
+        "stix_citations": stix_citations,
         "remap": builder.build(),
     }
 
@@ -188,9 +195,11 @@ def read_capec(raw: Path, weakness_ids: Set[str], batch_size: int) -> Dict:
         if len(buf_ap) >= batch_size or buf_rel >= batch_size or len(buf_child) >= batch_size:
             flush()
     flush()
+    citations = _capec_citations(xml_path)
     return {
         "patterns": patterns,
-        "taxonomy_refs": _capec_taxonomy_pairs(xml_path),
+        "citations": citations,
+        "taxonomy_refs": {(c.source, c.cited_id) for c in citations},
         "DEMONSTRATED_BY": {p for p in demonstrated if p[0] in weakness_ids and p[1] in patterns},
         "CHILD_OF_v10": child_loaded,
         "CHILD_OF": {p for p in child_all if p[0] in patterns and p[1] in patterns},
@@ -315,11 +324,19 @@ def compute(raw: Path, skip_cve: bool, batch_size: int = 1000) -> Dict:
     part_of_v11 = {
         (t, ta) for t, ta in attck["part_of_v11"] if t in live_techniques and ta in tactics
     }
-    impl_refs = set(capec["taxonomy_refs"]) | impl_v10_refs_stix(techniques) | attck["dead_capec_refs"]
-    impl_pairs, impl_counts = _resolve_implements(impl_refs, remap, live_techniques)
-    implements_v11 = {(c, t) for c, t in impl_pairs if c in patterns}
-    mit_pairs, mit_counts = apply_remap(d3f_pairs, remap, target_index=0)
-    mitigated_v11 = {(a, d) for a, d in mit_pairs if a in live_attack_nodes and d in def_techs}
+    impl_citations = set(capec["citations"]) | attck["stix_citations"]
+    impl_refs = {(c.source, c.cited_id) for c in impl_citations}
+    impl_rows, impl_counts = resolve_citations(impl_citations, remap, rollup_to=live_techniques)
+    implements_v11 = {
+        (r["source"], r["attackId"]) for r in impl_rows if r["source"] in patterns
+    }
+    mit_rows, mit_stats = d3fend_edges(
+        [{"attackId": a, "d3fendId": d} for a, d in d3f_pairs], remap
+    )
+    mitigated_v11 = {
+        (r["attackId"], r["source"]) for r in mit_rows
+        if r["attackId"] in live_attack_nodes and r["source"] in def_techs
+    }
 
     techniques_without_part_of = sorted(live_techniques - {t for t, _ in part_of_v11})
     cross_v11 = sum(
@@ -399,7 +416,12 @@ def compute(raw: Path, skip_cve: bool, batch_size: int = 1000) -> Dict:
                 "remap_detail": remap_detail(impl_refs, 1),
             },
             "MITIGATED_BY": {
-                "refs": mit_counts,
+                "refs": {
+                    "rows": len(set(d3f_pairs)),
+                    "remapped": mit_stats["mitigated_by_remapped"],
+                    "dropped_deprecated": mit_stats["mitigated_by_dropped_deprecated"],
+                    "unresolved": mit_stats["mitigated_by_unresolved"],
+                },
                 "v1.0_pairs_dropped_by_match": len(set(d3f_pairs)) - len(mitigated_v10),
                 "added": len(mitigated_v11 - mitigated_v10),
                 "removed": len(mitigated_v10 - mitigated_v11),

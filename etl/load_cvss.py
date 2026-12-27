@@ -24,15 +24,19 @@ CVSS version handling:
   if no Primary exists the first entry is used.  This ensures the
   post-load check "no duplicate CVSS versions per CVE" passes.
 
+  The entries left out are counted in CVSS.entries_not_selected, on the
+  newest record of each CVE (newest_record.py).
+
 SHACL enforced: Score.version in {2.0, 3.0, 3.1, 4.0}
 """
 
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, Generator, List
+from typing import Any, Dict, Generator, List, Optional
 
 from .base import AbstractETL
+from .newest_record import NewestRecordCounter
 
 logger = logging.getLogger(__name__)
 
@@ -85,11 +89,21 @@ def _ordered_cve_files(cve_dir: Path) -> List[Path]:
 # Record generator
 # ---------------------------------------------------------------------------
 
-def _iter_score_records(path: Path) -> Generator[Dict, None, None]:
+def entries_not_selected(cve: Dict) -> int:
+    """Metric entries of one `cve` object left out because another entry of
+    the same CVSS version is the one loaded."""
+    metrics = cve.get("metrics", {})
+    return sum(max(len(metrics.get(key, [])) - 1, 0) for key in _METRIC_KEYS)
+
+
+def _iter_score_records(
+    path: Path, not_selected: Optional[NewestRecordCounter] = None,
+) -> Generator[Dict, None, None]:
     """Yield one Score dict per (CVE, version) from a CVE JSON file.
 
     Deduplication within a single CVE: for each metric key, prefer the
-    entry with type=="Primary"; fall back to the first entry.
+    entry with type=="Primary"; fall back to the first entry. Every CVE record
+    read is also added to `not_selected`, when given.
     """
     try:
         with open(path, encoding="utf-8") as fh:
@@ -99,6 +113,13 @@ def _iter_score_records(path: Path) -> Generator[Dict, None, None]:
             cve_id = cve.get("id", "")
             if not cve_id:
                 continue
+            if not_selected is not None:
+                not_selected.add(
+                    cve_id,
+                    cve.get("lastModified", ""),
+                    {"entries_not_selected": entries_not_selected(cve)},
+                    from_modified=path.name == "nvdcve-2.0-modified.json",
+                )
             metrics = cve.get("metrics", {})
             seen_versions: set = set()
 
@@ -130,12 +151,16 @@ def _iter_score_records(path: Path) -> Generator[Dict, None, None]:
                     "cveId":        cve_id,
                     "version":      version,
                     "baseScore":    float(base_score),
-                    "baseSeverity": cvss_data.get("baseSeverity", ""),
+                    # CVSS 3.x/4.0 carry it in cvssData; NVD puts the 2.0
+                    # one on the metric entry itself.
+                    "baseSeverity": (cvss_data.get("baseSeverity")
+                                     or entry.get("baseSeverity") or ""),
                     "vectorString": cvss_data.get("vectorString", ""),
                 }
 
     except Exception as exc:
         logger.error(f"[CVSS] Failed reading {path}: {exc}")
+        raise
 
 
 class CVSSLoader(AbstractETL):
@@ -172,6 +197,12 @@ class CVSSLoader(AbstractETL):
             },
         }
 
+        not_selected = NewestRecordCounter()
+
+        def _counters() -> Dict[str, int]:
+            return {"CVSS.entries_not_selected":
+                    not_selected.totals()["entries_not_selected"]}
+
         try:
             self.log_success("Starting CVSS ETL (streaming mode)")
 
@@ -179,7 +210,7 @@ class CVSSLoader(AbstractETL):
             files = _ordered_cve_files(cve_dir)
             if not files:
                 self.log_warning(f"No CVE JSON files found in {cve_dir}")
-                result["success"] = True
+                result["success"] = True     # no counters: nothing was read
                 return result
 
             total_nodes = 0
@@ -208,7 +239,7 @@ class CVSSLoader(AbstractETL):
 
             for path in files:
                 logger.debug(f"[CVSS] Processing {path.name}")
-                for rec in _iter_score_records(path):
+                for rec in _iter_score_records(path, not_selected):
                     score_batch.append(rec)
                     has_score_batch.append({
                         "cveId":   rec["cveId"],
@@ -224,6 +255,7 @@ class CVSSLoader(AbstractETL):
             result["stats"]["rels_created"]  = total_rels
             result["errors"] = errors
             result["success"] = len(errors) == 0
+            result["counters"] = _counters()
 
             if result["success"]:
                 self.log_success(f"Complete: {result['stats']}")
