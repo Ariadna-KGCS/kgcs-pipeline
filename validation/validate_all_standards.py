@@ -113,7 +113,7 @@ _WEAKNESS_VOCABULARIES: Dict[str, Tuple[str, ...]] = {
 # Post-load Cypher checks
 # ---------------------------------------------------------------------------
 # Each tuple: (label, cypher, description[, params])
-# A check PASSES if COUNT returns 0.
+# A check PASSES if COUNT returns 0; a query that errors FAILS it.
 
 
 _POST_LOAD_CHECKS: List[Tuple[str, str, str]] = [
@@ -549,7 +549,7 @@ def _check_constraints_present(writer) -> Tuple[bool, List[str]]:
     )
     if pairs is None:
         return False, [
-            "FAIL [constraints_present]: SHOW CONSTRAINTS returned no result"
+            "FAIL [constraints_present]: query errored (SHOW CONSTRAINTS returned no result)"
         ]
 
     present = {(label, prop) for label, prop in pairs}
@@ -579,7 +579,7 @@ def _check_build_metadata(writer, partial_load: bool) -> Tuple[bool, List[str], 
     name = "build_metadata_singleton"
     count = writer.read_one(_BUILD_METADATA_COUNT)
     if count is None:
-        return False, [f"FAIL [{name}]: BuildMetadata count query returned no result"], []
+        return False, [f"FAIL [{name}]: query errored (BuildMetadata count)"], []
     if count == 1:
         return True, [], []
     if count > 1:
@@ -630,10 +630,14 @@ def _run_post_load_checks(partial_load: bool = False) -> Tuple[bool, List[str]]:
             ):
                 logger.info(f"[{idx}/{total}] {check_name}: running ...")
                 count = writer.read_one(cypher, params[0] if params else None)
-                if count is None:
-                    logger.warning(f"[{check_name}] Query returned None — skipping")
-                    continue
-                if count != 0:
+                if count is None:   # not checked is not passed
+                    msg = (
+                        f"FAIL [{check_name}]: {description} — "
+                        f"query errored, nothing was checked"
+                    )
+                    logger.error(msg)
+                    failures.append(msg)
+                elif count != 0:
                     msg = (
                         f"FAIL [{check_name}]: {description} — "
                         f"found {count} violation(s)"

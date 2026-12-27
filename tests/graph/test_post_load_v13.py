@@ -20,7 +20,7 @@ from etl.load_engage import _CYPHER_DISRUPTS
 from etl.load_shield import _CYPHER_COUNTERED_BY
 from validation.extract_neo4j_stats import NODE_LABELS, REL_TYPES, collect_stats
 from validation.shacl_export_v13 import from_neo4j, main, shapes_graph, validate_export
-from validation.validate_all_standards import _POST_LOAD_CHECKS
+from validation.validate_all_standards import _POST_LOAD_CHECKS, _run_post_load_checks
 
 SHAPES = Path(__file__).resolve().parents[2] / "spec" / "shapes"
 
@@ -277,3 +277,17 @@ def test_the_export_command_exit_code(graph, shapes, monkeypatch, violation, cod
     monkeypatch.setattr(sys, "argv", ["shacl_export_v13.py"])
 
     assert main() == code
+
+
+def test_no_post_load_query_errors_on_neo4j(graph):
+    """A query error fails the run, so every query must run on a real graph.
+
+    The older checks report violations on this graph and no constraint exists in
+    it; only errored queries are looked for here.
+    """
+    _, failures = _run_post_load_checks()
+
+    assert not [f for f in failures if "errored" in f or "connection error" in f]
+    for name, cypher, _, *params in _POST_LOAD_CHECKS:
+        (row,) = graph.read_rows(cypher, params[0] if params else None)
+        assert isinstance(row["n"], int), name
