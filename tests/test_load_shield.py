@@ -96,3 +96,28 @@ def test_shield_loader_fails_on_an_unreadable_source(
     result = SHIELDLoader(str(attck_raw), fake_writer).run()
     assert not result["success"] and result["errors"]
     assert fake_writer.calls == []
+
+
+# The spec table counts mapping records that give no edge, not distinct pairs
+# (mapping-coverage-matrix-v1.3.md, "Load counters").
+_REPEATED = {
+    "T1300": ["DTE0001", "DTE0001"],       # deprecated, the same record twice
+    "T9999": ["DTE0001"],                  # in no bundle
+    "T1574.001": ["DTE0001", "DTE0001"],   # live: two records, one edge
+}
+
+
+def test_shield_edges_count_every_dropped_record(attck_raw: Path):
+    rows, stats = shield_edges(_REPEATED, load_revocation_remap(attck_raw))
+    assert rows == _ROWS[:1]
+    assert stats == {"countered_by_remapped": 0, "countered_by_dropped": 3}
+
+
+def test_shield_loader_counts_a_repeated_dropped_record(attck_raw: Path, fake_writer):
+    _write_shield(attck_raw, _REPEATED)
+
+    result = SHIELDLoader(str(attck_raw), fake_writer).run()
+
+    assert result["success"], result["errors"]
+    assert result["counters"] == {"SHIELD.countered_by_dropped": 3}
+    assert fake_writer.rows(_EDGE) == _ROWS[:1]

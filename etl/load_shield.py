@@ -28,7 +28,8 @@ Expected attack_mapping.json structure (probe checks first key):
 
 Revoked targets and provenance (spec 1.3.0, shield-to-owl-v1.0.md "v1.3"):
   Every cited id goes through the shared revoked-by remap; deprecated and
-  unresolved ones are dropped and counted. Each edge carries ruleIds, citedIds
+  unresolved ones are dropped, and countered_by_dropped counts the mapping
+  records dropped, repeats included. Each edge carries ruleIds, citedIds
   and declaredBy (bridge_provenance.py), replaced on every load, so missing
   bundles or an input that cannot be read fail the step before any write.
 """
@@ -39,7 +40,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from .attck_revocations import RevocationRemap
+from .attck_revocations import DEPRECATED, UNRESOLVED, RevocationRemap
 from .base import AbstractETL
 from .bridge_provenance import Citation, resolve_citations
 from .load_attck import load_revocation_remap
@@ -115,7 +116,8 @@ def _probe_and_load_mapping(
     """Load attack_mapping.json with schema probe.
 
     Actual format: a list of {attack_id, technique: {id: "DTE####", ...}} entries.
-    Returns (schema_ok, {attackId: [techniqueId, ...]}).
+    Returns (schema_ok, {attackId: [techniqueId, ...]}), one list entry per
+    mapping record: a repeated record stays repeated.
     """
     try:
         with open(path, encoding="utf-8") as fh:
@@ -150,9 +152,7 @@ def _probe_and_load_mapping(
             technique = item.get("technique", {})
             dte_id = technique.get("id", "") if isinstance(technique, dict) else ""
             if dte_id:
-                out.setdefault(attack_id, [])
-                if dte_id not in out[attack_id]:
-                    out[attack_id].append(dte_id)
+                out.setdefault(attack_id, []).append(dte_id)
 
         return True, out
 
@@ -168,8 +168,9 @@ def shield_edges(
 
     Returns:
         (rows, stats). One row per edge, {source (DTE techniqueId), attackId,
-        ruleIds, citedIds, declaredBy}; stats counts distinct
-        (techniqueId, cited id).
+        ruleIds, citedIds, declaredBy}. countered_by_remapped counts distinct
+        (techniqueId, cited id); countered_by_dropped counts the mapping
+        records that give no edge (mapping-coverage-matrix-v1.3.md).
     """
     rows, counts = resolve_citations(
         (
@@ -179,9 +180,13 @@ def shield_edges(
         ),
         remap,
     )
+    dropped = sum(
+        len(dte_ids) for attack_id, dte_ids in mapping.items()
+        if remap.resolve(attack_id)[0] in (DEPRECATED, UNRESOLVED)
+    )
     return rows, {
         "countered_by_remapped": counts["remapped"],
-        "countered_by_dropped":  counts["dropped_deprecated"] + counts["unresolved"],
+        "countered_by_dropped":  dropped,
     }
 
 
