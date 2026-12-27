@@ -315,7 +315,7 @@ def test_attck_counts_skipped_objects_and_dropped_references(attck_raw: Path):
     result = ATTCKLoader(str(attck_raw), Writer()).run()
     assert result["success"], result["errors"]
     assert result["counters"] == {
-        "ATTCK.skipped_revoked": 8,                 # 7 revoked + 1 deprecated
+        "ATTCK.skipped_revoked": 9,                 # 8 attack-patterns + tactic TA0099
         "ATTCK.implements_dropped_deprecated": 1,   # CAPEC-99 on the deprecated T1300
         "ATTCK.implements_unresolved": 0,
     }

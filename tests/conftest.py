@@ -169,6 +169,7 @@ def attck_raw(tmp_path: Path) -> Path:
     - T1300 deprecated; T1301 revoked-by the deprecated T1300.
     - T1400 revoked with no successor.
     - Revoked T1562 carries STIX capec ref CAPEC-13; deprecated T1300 CAPEC-99.
+    - A revoked tactic TA0099, a revoked mitigation and a deprecated malware.
     """
     raw = tmp_path / "raw"
     d = raw / "ATTCK-STIX"
@@ -189,6 +190,10 @@ def attck_raw(tmp_path: Path) -> Path:
         stix_technique(ap + "t1300", "T1300", ["execution"], deprecated=True, capec=["CAPEC-99"]),
         stix_technique(ap + "t1301", "T1301", ["execution"], revoked=True),
         stix_technique(ap + "t1400", "T1400", ["execution"], revoked=True),
+        {**stix_tactic("x-mitre-tactic--e-old", "TA0099", "old"), "revoked": True},
+        # revoked or deprecated objects of types the graph never loads from ATT&CK
+        {"type": "course-of-action", "id": "course-of-action--old", "revoked": True},
+        {"type": "malware", "id": "malware--old", "x_mitre_deprecated": True},
         stix_rel("subtechnique-of", ap + "t1574-001", ap + "t1574"),
         stix_rel("revoked-by", ap + "t1562", ap + "t1685"),
         stix_rel("revoked-by", ap + "t1562-001", ap + "t1685"),
@@ -420,7 +425,7 @@ V13_EXPECTED = {
         "CVSS.entries_not_selected": 2,          # CVE-0001 (modified record), 0004
         "CWE.caused_by_placeholder": 1,          # CVE-0001; 0002's older one is not read
         "CWE.caused_by_not_a_weakness": 1,       # CWE-16 of CVE-0001
-        "ATTCK.skipped_revoked": 8,
+        "ATTCK.skipped_revoked": 9,
         "ATTCK.implements_dropped_deprecated": 2,
         "ATTCK.implements_unresolved": 1,
         "D3FEND.mitigated_by_dropped_deprecated": 1,

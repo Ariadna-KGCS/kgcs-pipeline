@@ -304,7 +304,7 @@ def _load_stix_bundle(
         "sub_of_rels":     [{source_ref, target_ref}],
         "dead_capec_refs": [(capecId, attackId)] from revoked/deprecated
                            attack-patterns,
-        "skipped":         int,
+        "skipped":         int,       revoked/deprecated tactics and attack-patterns
         "domain":          str,
       }
     """
@@ -325,7 +325,9 @@ def _load_stix_bundle(
             # Skip revoked/deprecated (their capec refs still go through the
             # remap: the successor inherits them, deprecated ones are dropped)
             if obj.get("revoked", False) or obj.get("x_mitre_deprecated", False):
-                result["skipped"] += 1
+                # only the object types the graph loads from ATT&CK are counted
+                if otype in ("x-mitre-tactic", "attack-pattern"):
+                    result["skipped"] += 1
                 if otype == "attack-pattern":
                     attack_id = _external_id(obj, "mitre-attack")
                     if attack_id:
