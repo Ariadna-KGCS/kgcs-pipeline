@@ -1,0 +1,4 @@
+# Confirmed false positives. One gitleaks fingerprint per line.
+
+# A CVE identifier in the "key" field of an example record (checked 2026-12-28).
+2091aa0bf5f417e5216e46d41083cb7393bf6a56:docs/analysis/change-ledger-design-2026-12-27.md:generic-api-key:106
